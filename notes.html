@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ব্যবসায়িক নোটবুক - V15</title>
+    <style>
+        :root { --primary: #ffc107; --bg: #121212; --card: #1e1e1e; }
+        body { font-family: 'Segoe UI', sans-serif; background-color: var(--bg); color: white; padding: 15px; margin: 0; }
+        .container { max-width: 600px; margin: auto; }
+        .card { background: var(--card); padding: 15px; border-radius: 15px; border: 1px solid #333; margin-bottom: 20px; }
+        input, textarea { width: 100%; padding: 12px; margin-bottom: 10px; border: 1px solid #444; border-radius: 8px; background: #2d2d2d; color: white; outline: none; box-sizing: border-box; font-size: 16px; }
+        textarea { height: 120px; resize: none; }
+        .btn-save { width: 100%; padding: 15px; background: var(--primary); color: #000; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; font-size: 16px; transition: 0.3s; }
+        .btn-save:active { transform: scale(0.98); opacity: 0.8; }
+        .search-box { background: #1a2634; border: 1px solid #007bff; padding: 12px; border-radius: 10px; margin-bottom: 20px; width: 100%; box-sizing: border-box; color: white; outline: none; }
+        .note-card { background: var(--card); padding: 15px; border-radius: 12px; margin-top: 12px; border: 1px solid #333; border-left: 5px solid var(--primary); position: relative; }
+        .note-card h4 { margin: 0; color: var(--primary); font-size: 18px; }
+        .note-card p { margin: 10px 0; font-size: 14px; line-height: 1.6; color: #ccc; white-space: pre-wrap; }
+        .note-actions { display: flex; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid #333; }
+        .btn-sm { padding: 8px 15px; border: none; border-radius: 6px; font-size: 12px; cursor: pointer; font-weight: bold; color: white; }
+        .btn-edit { background: #007bff; }
+        .btn-del { background: #dc3545; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2 style="text-align:center; color:var(--primary);">📓 ব্যবসায়িক নোটবুক</h2>
+    
+    <div class="card">
+        <input type="hidden" id="editId">
+        <input type="text" id="noteTitle" placeholder="শিরোনাম...">
+        <textarea id="noteContent" placeholder="বিস্তারিত তথ্য লিখুন..."></textarea>
+        <button class="btn-save" id="saveBtn" onclick="saveNote()">নোট সেভ করুন</button>
+    </div>
+
+    <input type="text" id="searchNotes" class="search-box" placeholder="নোট খুঁজুন (শিরোনাম বা তথ্য)..." onkeyup="displayNotes()">
+    
+    <div id="noteList">
+        <!-- নোট তালিকা এখানে আসবে -->
+    </div>
+</div>
+
+<!-- মাস্টার কনফিগারেশন ফাইল লিঙ্ক -->
+<script src="config.js"></script>
+
+<script>
+    let db;
+
+    // config.js এর মাধ্যমে ডাটাবেস ওপেন করা
+    openDB(function(database) {
+        db = database;
+        displayNotes();
+    });
+
+    function saveNote() {
+        const title = document.getElementById('noteTitle').value.trim();
+        const content = document.getElementById('noteContent').value.trim();
+        const editId = document.getElementById('editId').value;
+
+        if(!title || !content) {
+            alert("শিরোনাম এবং বিস্তারিত তথ্য—উভয়ই লিখুন!");
+            return;
+        }
+
+        const tx = db.transaction("notes", "readwrite");
+        const store = tx.objectStore("notes");
+
+        const noteObj = {
+            id: editId ? Number(editId) : Date.now(),
+            title: title,
+            content: content,
+            date: new Date().toLocaleString('bn-BD')
+        };
+
+        store.put(noteObj).onsuccess = () => {
+            alert(editId ? "নোট আপডেট হয়েছে!" : "নতুন নোট সেভ হয়েছে!");
+            resetForm();
+            displayNotes();
+        };
+    }
+
+    function resetForm() {
+        document.getElementById('editId').value = "";
+        document.getElementById('noteTitle').value = "";
+        document.getElementById('noteContent').value = "";
+        document.getElementById('saveBtn').innerText = "নোট সেভ করুন";
+    }
+
+    function displayNotes() {
+        const tx = db.transaction("notes", "readonly");
+        const store = tx.objectStore("notes");
+        const searchTerm = document.getElementById('searchNotes').value.toLowerCase();
+        
+        store.getAll().onsuccess = e => {
+            const list = document.getElementById('noteList');
+            list.innerHTML = '';
+            const allNotes = e.target.result;
+            
+            const filtered = allNotes.filter(n => 
+                n.title.toLowerCase().includes(searchTerm) || 
+                n.content.toLowerCase().includes(searchTerm)
+            );
+
+            if(filtered.length === 0) {
+                list.innerHTML = '<p style="text-align:center; color:#666;">কোনো নোট পাওয়া যায়নি।</p>';
+                return;
+            }
+
+            filtered.reverse().forEach(n => {
+                list.innerHTML += `
+                    <div class="note-card">
+                        <h4>${n.title}</h4>
+                        <p>${n.content}</p>
+                        <small style="color:#888;">📅 ${n.date}</small>
+                        <div class="note-actions">
+                            <button class="btn-sm btn-edit" onclick="editNote(${n.id})">এডিট</button>
+                            <button class="btn-sm btn-del" onclick="deleteNote(${n.id})">মুছুন</button>
+                        </div>
+                    </div>`;
+            });
+        };
+    }
+
+    function editNote(id) {
+        const tx = db.transaction("notes", "readonly");
+        tx.objectStore("notes").get(id).onsuccess = e => {
+            const n = e.target.result;
+            if(!n) return;
+            document.getElementById('editId').value = n.id;
+            document.getElementById('noteTitle').value = n.title;
+            document.getElementById('noteContent').value = n.content;
+            document.getElementById('saveBtn').innerText = "আপডেট করুন";
+            window.scrollTo({top: 0, behavior: 'smooth'});
+        };
+    }
+
+    function deleteNote(id) {
+        if(!confirm("এই নোটটি কি মুছে ফেলতে চান?")) return;
+        const tx = db.transaction("notes", "readwrite");
+        tx.objectStore("notes").delete(id).onsuccess = () => {
+            displayNotes();
+        };
+    }
+</script>
+</body>
+</html>

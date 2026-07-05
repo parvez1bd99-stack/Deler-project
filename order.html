@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>স্মার্ট অর্ডার এন্ট্রি - V16.6 (Auto Select)</title>
+    <style>
+        :root { --primary: #007bff; --success: #28a745; --bg: #121212; --card-bg: #1e1e1e; --warning: #ffc107; --danger: #ff4d4d; }
+        body { font-family: 'Segoe UI', sans-serif; background-color: var(--bg); color: white; padding: 10px; margin: 0; padding-bottom: 130px; }
+        
+        .search-container { position: relative; margin-bottom: 15px; }
+        .search-input { width: 100%; padding: 14px; border: 1px solid #444; border-radius: 10px; background: var(--card-bg); color: white; font-size: 16px; outline: none; box-sizing: border-box; }
+        .search-results { position: absolute; top: 100%; left: 0; width: 100%; background: #2d2d2d; border-radius: 0 0 10px 10px; border: 1px solid #444; z-index: 100; max-height: 250px; overflow-y: auto; display: none; }
+        .result-item { padding: 12px; border-bottom: 1px solid #333; cursor: pointer; }
+        .result-item b { color: var(--primary); display: block; }
+        .result-item small { color: #aaa; }
+
+        .selected-cust-info { background: #1a2e1a; padding: 10px; border-radius: 8px; margin-bottom: 15px; border: 1px solid var(--success); display: none; }
+
+        .category-scroll { display: flex; overflow-x: auto; gap: 8px; margin-bottom: 15px; padding-bottom: 5px; scrollbar-width: none; }
+        .cat-tab { background: var(--card-bg); padding: 8px 18px; border-radius: 20px; border: 1px solid #444; color: #bbb; cursor: pointer; white-space: nowrap; font-size: 14px; }
+        .cat-tab.active { background: var(--primary); color: white; border-color: var(--primary); }
+
+        .product-search-box { margin-bottom: 15px; }
+        .product-search-input { width: 100%; padding: 10px 15px; border: 1px solid #333; border-radius: 8px; background: #252525; color: #00ff88; font-size: 15px; outline: none; box-sizing: border-box; }
+
+        .price-toggle-container { display: flex; justify-content: flex-end; margin-bottom: 10px; }
+        .btn-toggle-price { background: #333; color: #fff; border: 1px solid #444; padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; display: flex; align-items: center; gap: 6px; transition: 0.3s; }
+        .btn-toggle-price.hidden-mode { background: #d32f2f; border-color: #ff1744; }
+
+        body.hide-prices .price-edit-box, 
+        body.hide-prices .stock-tag, 
+        body.hide-prices #totalPriceDisplay { visibility: hidden; opacity: 0; }
+
+        .product-grid { display: grid; gap: 12px; }
+        .product-card { background: var(--card-bg); padding: 10px; border-radius: 15px; display: flex; align-items: center; gap: 12px; border: 1px solid #333; transition: 0.3s; position: relative; }
+        .product-card.selected { border-color: var(--success); background-color: #1a2e1a; }
+        .product-card img { width: 85px; height: 85px; object-fit: cover; border-radius: 12px; background: #333; flex-shrink: 0; cursor: pointer; }
+        
+        .info { flex-grow: 1; overflow: hidden; display: flex; flex-direction: column; justify-content: center; }
+        .info h4 { margin: 0; font-size: 15px; color: #fff; line-height: 1.2; font-weight: 600; }
+        .info .p-desc { margin: 4px 0; font-size: 11px; color: #888; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+        .stock-tag { font-size: 10px; padding: 2px 6px; border-radius: 4px; display: inline-block; margin-top: 4px; font-weight: bold; transition: 0.2s; }
+        .stock-ok { background: #1b3a2a; color: #00ff88; }
+        .stock-low { background: #3d2a15; color: var(--warning); }
+        .stock-out { background: #3d1515; color: var(--danger); }
+
+        .price-edit-box { display: flex; align-items: center; gap: 4px; margin-top: 2px; transition: 0.2s; }
+        .price-input { width: 65px; background: #2d2d2d; border: 1px solid #444; color: var(--success); font-weight: bold; padding: 4px; border-radius: 5px; font-size: 14px; outline: none; }
+
+        .price-input.loss-warning {
+            border-color: var(--danger) !important;
+            color: var(--danger) !important;
+            background: #411b1b !important;
+        }
+
+        .qty-box { display: flex; flex-direction: column; align-items: center; background: #2d2d2d; border-radius: 10px; padding: 4px; gap: 5px; min-width: 42px; }
+        .btn-qty { width: 36px; height: 36px; border: none; background: var(--primary); color: white; border-radius: 8px; font-size: 22px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        .input-qty { width: 45px; text-align: center; border: 1px solid #444; background: #1a1a1a; color: white; font-weight: bold; font-size: 16px; border-radius: 5px; outline: none; padding: 2px 0; }
+
+        .bottom-bar { position: fixed; bottom: 0; left: 0; width: 100%; background: var(--card-bg); padding: 15px; box-sizing: border-box; border-radius: 20px 20px 0 0; border-top: 1px solid #333; z-index: 500; }
+        .sum-text { display: flex; justify-content: space-between; font-weight: bold; margin-bottom: 12px; font-size: 16px; }
+        .confirm-btn { background: var(--success); color: white; border: none; padding: 16px; border-radius: 12px; font-size: 18px; font-weight: bold; width: 100%; cursor: pointer; }
+
+        #zoomOverlay { display: none; position: fixed; z-index: 3000; inset: 0; background: rgba(0,0,0,0.98); justify-content: center; align-items: center; flex-direction: column; }
+        .zoom-img-container { position: relative; width: 95%; max-width: 500px; text-align: center; display: flex; flex-direction: column; align-items: center; }
+        .full-img { width: 100%; max-height: 50vh; border-radius: 12px; object-fit: contain; background: #000; border: 1px solid #333; }
+        .close-zoom { position: absolute; top: -55px; right: 0; color: white; font-size: 45px; cursor: pointer; }
+        .img-counter { color: #888; margin: 10px 0; font-size: 14px; background: rgba(255,255,255,0.05); padding: 2px 12px; border-radius: 10px; }
+        #zoomVideoTarget { width: 100%; max-height: 50vh; border-radius: 12px; background: #000; display: none; border: 1px solid #333; }
+
+        .action-container { width: 90%; max-width: 450px; display: flex; flex-direction: column; gap: 8px; margin-top: 5px; }
+        .row-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .btn-act { padding: 14px; border: none; border-radius: 10px; font-size: 15px; font-weight: bold; cursor: pointer; color: white; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .btn-wa { background: #25D366; }
+        .btn-dl { background: #007bff; }
+        .btn-n { background: #333; border: 1px solid #444; font-size: 14px; }
+        .btn-c { background: #444; margin-top: 5px; }
+        .btn-v { background: #e67e22; }
+    </style>
+</head>
+<body>
+
+<div class="search-container">
+    <input type="text" id="custSearch" class="search-input" placeholder="দোকানের নাম বা মোবাইল খুঁজুন..." onkeyup="searchCustomer()">
+    <div id="searchResults" class="search-results"></div>
+</div>
+
+<div id="selectedCustInfo" class="selected-cust-info">
+    <span>দোকান: </span><b id="displayCustName"></b>
+</div>
+
+<div class="category-scroll" id="catTabs">
+    <div class="cat-tab active" onclick="filterCat('সব', this)">সব</div>
+</div>
+
+<div class="price-toggle-container">
+    <button id="priceToggleBtn" class="btn-toggle-price" onclick="togglePriceVisibility()">
+        🔓 Private
+    </button>
+</div>
+
+<div class="product-search-box">
+    <input type="text" id="pSearch" class="product-search-input" placeholder="প্রোডাক্টের নাম দিয়ে খুঁজুন..." onkeyup="renderItems()">
+</div>
+
+<div id="itemList" class="product-grid"></div>
+
+<div class="bottom-bar">
+    <div class="sum-text">
+        <span>আইটেম: <span id="totalItems">০</span> টি</span>
+        <span id="totalPriceDisplay">মোট: <span id="totalPrice">০</span> ৳</span>
+    </div>
+    <button class="confirm-btn" onclick="saveFinalOrder()">অর্ডার সম্পন্ন করুন</button>
+</div>
+
+<div id="zoomOverlay" onclick="closeZoom()">
+    <div class="zoom-img-container" onclick="event.stopPropagation()">
+        <span class="close-zoom" onclick="closeZoom()">&times;</span>
+        
+        <img id="zoomImgTarget" class="full-img" src="">
+        <video id="zoomVideoTarget" controls playsinline></video>
+
+        <div id="imgCounter" class="img-counter">১ / ১</div>
+        
+        <div class="action-container">
+            <div class="row-btns" id="mediaToggleRow" style="display:none;">
+                <button id="btnShowVideo" onclick="toggleMedia('video')" class="btn-act btn-v">🎥 ভিডিও দেখুন</button>
+                <button id="btnShowImg" onclick="toggleMedia('image')" class="btn-act btn-dl" style="display:none;">🖼️ ছবি দেখুন</button>
+            </div>
+
+            <div class="row-btns">
+                <button onclick="handleShare()" class="btn-act btn-wa">ছবি শেয়ার</button>
+                <button onclick="handleDownload()" class="btn-act btn-dl">ছবি সেভ</button>
+            </div>
+            <div id="navRow" class="row-btns">
+                <button class="btn-act btn-n" onclick="changeZoomImg(-1)">❮ আগের</button>
+                <button class="btn-act btn-n" onclick="changeZoomImg(1)">পরের ❯</button>
+            </div>
+            <button onclick="closeZoom()" class="btn-act btn-c">বন্ধ করুন</button>
+        </div>
+    </div>
+</div>
+
+<script src="config.js"></script>
+
+<script>
+    let db, allProducts = [], allCustomers = [], cart = {}, selectedCat = "সব", selectedCustomerId = null;
+    let zoomImages = [], currentZoomIdx = 0, currentProdName = "", currentVideoFile = "";
+    let isPriceHidden = false;
+
+    function togglePriceVisibility() {
+        isPriceHidden = !isPriceHidden;
+        const btn = document.getElementById('priceToggleBtn');
+        if (isPriceHidden) {
+            document.body.classList.add('hide-prices');
+            btn.innerHTML = '🔒 Hidden';
+            btn.classList.add('hidden-mode');
+        } else {
+            document.body.classList.remove('hide-prices');
+            btn.innerHTML = '🔓 Private';
+            btn.classList.remove('hidden-mode');
+        }
+    }
+
+    openDB(function(database) {
+        db = database;
+        loadData();
+    });
+
+    function loadData() {
+        const tx = db.transaction(["shops", "products"], "readonly");
+        tx.objectStore("shops").getAll().onsuccess = e => { 
+            allCustomers = e.target.result; 
+
+            // --- অটো কাস্টমার সিলেক্ট লজিক (নতুন) ---
+            const urlParams = new URLSearchParams(window.location.search);
+            const custIdFromUrl = urlParams.get('custId');
+            if (custIdFromUrl) {
+                const cust = allCustomers.find(c => c.id == custIdFromUrl);
+                if (cust) selectCustomer(cust.id, cust.name);
+            }
+        };
+        tx.objectStore("products").getAll().onsuccess = e => { 
+            allProducts = e.target.result; 
+            createDynamicTabs();
+            renderItems(); 
+        };
+    }
+
+    function createDynamicTabs() {
+        const allGroups = new Set();
+        allProducts.forEach(p => {
+            if (Array.isArray(p.category)) p.category.forEach(c => allGroups.add(c));
+            else if (p.category) allGroups.add(p.category);
+        });
+        const tabsDiv = document.getElementById('catTabs');
+        tabsDiv.innerHTML = `<div class="cat-tab active" id="tab-সব" onclick="filterCat('সব', this)">সব</div>`;
+        Array.from(allGroups).sort().forEach(group => {
+            tabsDiv.innerHTML += `<div class="cat-tab" id="tab-${group}" onclick="filterCat('${group}', this)">${group}</div>`;
+        });
+    }
+
+    function searchCustomer() {
+        const term = document.getElementById('custSearch').value.toLowerCase();
+        const resultsDiv = document.getElementById('searchResults');
+        if (term.length < 1) { resultsDiv.style.display = 'none'; return; }
+        const filtered = allCustomers.filter(c => c.name.toLowerCase().includes(term) || (c.phones && c.phones.some(p => p.includes(term))));
+        resultsDiv.innerHTML = filtered.map(c => `<div class="result-item" onclick="selectCustomer(${c.id}, '${c.name.replace(/'/g, "\\'")}')"><b>${c.name}</b><small>${c.phones?.join(', ') || ''}</small></div>`).join('');
+        resultsDiv.style.display = 'block';
+    }
+
+    function selectCustomer(id, name) {
+        selectedCustomerId = id;
+        document.getElementById('custSearch').value = name;
+        document.getElementById('searchResults').style.display = 'none';
+        document.getElementById('displayCustName').innerText = name;
+        document.getElementById('selectedCustInfo').style.display = 'block';
+    }
+
+    function renderItems() {
+        const listDiv = document.getElementById('itemList');
+        const searchTerm = document.getElementById('pSearch').value.toLowerCase();
+        listDiv.innerHTML = '';
+        let activeOnly = allProducts.filter(p => p.status !== "inactive");
+        
+        let filtered = activeOnly.filter(p => {
+            let matchesCat = (selectedCat === "সব" || (Array.isArray(p.category) ? p.category.includes(selectedCat) : p.category === selectedCat));
+            const matchesSearch = p.name.toLowerCase().includes(searchTerm) || (p.description && p.description.toLowerCase().includes(searchTerm));
+            return matchesCat && matchesSearch;
+        });
+
+        filtered.forEach(p => {
+            const qty = cart[p.id]?.qty || 0;
+            const price = cart[p.id]?.price || p.sell;
+            const stock = parseFloat(p.stock) || 0;
+            const imgSet = p.images ? p.images : (p.image ? [p.image] : []);
+            const thumb = imgSet.length > 0 ? imgSet[0] : 'https://via.placeholder.com/85';
+            const isLoss = price < p.cost ? 'loss-warning' : '';
+            let stockClass = stock <= 0 ? 'stock-out' : (stock <= 5 ? 'stock-low' : 'stock-ok');
+
+            listDiv.innerHTML += `
+                <div class="product-card ${qty > 0 ? 'selected' : ''}" id="card-${p.id}">
+                    <img src="${thumb}" onclick='openZoom(${JSON.stringify(imgSet)}, "${p.name.replace(/'/g, "\\'")}", "${p.video || ''}")'>
+                    <div class="info">
+                        <h4>${p.name}</h4>
+                        <div class="stock-tag ${stockClass}">স্টক: ${stock}</div>
+                        <div class="p-desc">${p.description || ''}</div>
+                        <div class="price-edit-box">
+                            <input type="number" class="price-input ${isLoss}" value="${price}" oninput="updateCustomPrice(${p.id}, this.value, this)"> ৳
+                        </div>
+                    </div>
+                    <div class="qty-box">
+                        <button class="btn-qty" onclick="changeQty(${p.id}, 1)">+</button>
+                        <input type="number" class="input-qty" id="qty-${p.id}" value="${qty}" oninput="manualQty(${p.id}, this.value)" onclick="this.select()">
+                        <button class="btn-qty" style="background:#444;" onclick="changeQty(${p.id}, -1)">-</button>
+                    </div>
+                </div>`;
+        });
+    }
+
+    function filterCat(cat, el) {
+        selectedCat = cat;
+        document.querySelectorAll('.cat-tab').forEach(t => t.classList.remove('active'));
+        el.classList.add('active');
+        renderItems();
+    }
+
+    function openZoom(imgs, name, videoFile) {
+        if(!imgs || imgs.length === 0 || imgs[0] === "") return;
+        zoomImages = imgs;
+        currentZoomIdx = 0;
+        currentProdName = name;
+        currentVideoFile = videoFile;
+        toggleMedia('image');
+        updateZoomUI();
+        document.getElementById("zoomOverlay").style.display = "flex";
+        const vBtnRow = document.getElementById('mediaToggleRow');
+        if(videoFile) {
+            vBtnRow.style.display = 'grid';
+            document.getElementById('zoomVideoTarget').src = "videos/" + videoFile;
+        } else vBtnRow.style.display = 'none';
+    }
+
+    function updateZoomUI() {
+        document.getElementById("zoomImgTarget").src = zoomImages[currentZoomIdx];
+        document.getElementById("imgCounter").innerText = `${currentZoomIdx + 1} / ${zoomImages.length}`;
+        document.getElementById('navRow').style.display = zoomImages.length > 1 ? 'grid' : 'none';
+    }
+
+    function toggleMedia(type) {
+        const imgEl = document.getElementById('zoomImgTarget');
+        const vidEl = document.getElementById('zoomVideoTarget');
+        const btnV = document.getElementById('btnShowVideo');
+        const btnI = document.getElementById('btnShowImg');
+        if(type === 'video') {
+            imgEl.style.display = 'none'; vidEl.style.display = 'block';
+            btnV.style.display = 'none'; btnI.style.display = 'block';
+            vidEl.play();
+        } else {
+            imgEl.style.display = 'block'; vidEl.style.display = 'none';
+            btnV.style.display = 'block'; btnI.style.display = 'none';
+            vidEl.pause();
+        }
+    }
+
+    function changeZoomImg(delta) {
+        currentZoomIdx = (currentZoomIdx + delta + zoomImages.length) % zoomImages.length;
+        updateZoomUI();
+    }
+
+    function closeZoom() { 
+        const vidEl = document.getElementById('zoomVideoTarget');
+        vidEl.pause(); vidEl.src = "";
+        document.getElementById("zoomOverlay").style.display = "none"; 
+    }
+
+    async function handleShare() {
+        try {
+            const response = await fetch(zoomImages[currentZoomIdx]);
+            const blob = await response.blob();
+            const file = new File([blob], "product.jpg", { type: blob.type });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: currentProdName });
+        } catch (e) {}
+    }
+
+    function handleDownload() {
+        const link = document.createElement("a");
+        link.href = zoomImages[currentZoomIdx];
+        link.download = `${currentProdName}.jpg`;
+        link.click();
+    }
+
+    function changeQty(id, delta) {
+        if (!cart[id]) { const p = allProducts.find(x => x.id == id); cart[id] = { qty: 0, price: p.sell, name: p.name, cost: p.cost }; }
+        cart[id].qty += delta; if (cart[id].qty < 0) cart[id].qty = 0;
+        document.getElementById(`qty-${id}`).value = cart[id].qty;
+        updateSummary();
+    }
+
+    function manualQty(id, val) {
+        let n = parseInt(val) || 0;
+        if (!cart[id]) { const p = allProducts.find(x => x.id == id); cart[id] = { qty: n, price: p.sell, name: p.name, cost: p.cost }; }
+        else cart[id].qty = n;
+        updateSummary();
+    }
+
+    function updateCustomPrice(id, newPrice, el) {
+        const p = allProducts.find(x => x.id == id);
+        const val = parseFloat(newPrice) || 0;
+        if (!cart[id]) cart[id] = { qty: 0, price: val, name: p.name, cost: p.cost };
+        else cart[id].price = val;
+        if (val < p.cost) el.classList.add('loss-warning'); else el.classList.remove('loss-warning');
+        updateSummary();
+    }
+
+    function updateSummary() {
+        let itemsCount = 0, priceCount = 0;
+        Object.keys(cart).forEach(id => {
+            if(cart[id].qty > 0) { itemsCount++; priceCount += (cart[id].price * cart[id].qty); document.getElementById(`card-${id}`)?.classList.add('selected'); }
+            else document.getElementById(`card-${id}`)?.classList.remove('selected');
+        });
+        document.getElementById('totalItems').innerText = itemsCount;
+        document.getElementById('totalPrice').innerText = priceCount;
+    }
+
+    function saveFinalOrder() {
+        if(!selectedCustomerId) return alert("দোকানদার সিলেক্ট করুন!");
+        const customer = allCustomers.find(c => c.id == selectedCustomerId);
+        let itemsToSave = [], totalSell = 0, totalCost = 0;
+        Object.keys(cart).forEach(id => {
+            if(cart[id].qty > 0) { itemsToSave.push({...cart[id], pId: parseInt(id)}); totalSell += (cart[id].price * cart[id].qty); totalCost += (cart[id].cost * cart[id].qty); }
+        });
+        if(itemsToSave.length === 0) return alert("আইটেম নেই!");
+        const tx = db.transaction(["orders", "products"], "readwrite");
+        const orderStore = tx.objectStore("orders");
+        const productStore = tx.objectStore("products");
+        const orderData = { id: Date.now(), customer: customer.name, phone: customer.phone || (customer.phones ? customer.phones.join(', ') : ''), address: customer.address || '', date: new Date().toLocaleString('bn-BD'), items: itemsToSave, total: totalSell, costTotal: totalCost };
+        orderStore.add(orderData).onsuccess = () => {
+            itemsToSave.forEach(item => {
+                productStore.get(item.pId).onsuccess = (e) => {
+                    const product = e.target.result;
+                    if(product) { product.stock = (parseFloat(product.stock) || 0) - item.qty; productStore.put(product); }
+                };
+            });
+            alert("অর্ডার সফল এবং স্টক আপডেট হয়েছে!");
+            window.location.href = 'list.html'; 
+        };
+    }
+</script>
+</body>
+</html>

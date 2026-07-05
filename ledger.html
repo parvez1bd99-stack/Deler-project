@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>স্মার্ট বাকি খাতা - Ledger</title>
+    <style>
+        :root { --primary: #007bff; --success: #28a745; --danger: #dc3545; --bg: #121212; --card: #1e1e1e; --whatsapp: #25d366; }
+        body { font-family: 'Segoe UI', sans-serif; background-color: var(--bg); color: white; padding: 15px; margin: 0; }
+        .container { max-width: 600px; margin: auto; }
+        
+        .search-container { position: relative; margin-bottom: 15px; }
+        .search-input { width: 100%; padding: 14px; border: 1px solid #444; border-radius: 10px; background: var(--card); color: white; font-size: 16px; outline: none; box-sizing: border-box; }
+        .search-results { position: absolute; top: 100%; left: 0; width: 100%; background: #2d2d2d; border-radius: 0 0 10px 10px; border: 1px solid #444; z-index: 100; max-height: 200px; overflow-y: auto; display: none; }
+        .result-item { padding: 12px; border-bottom: 1px solid #333; cursor: pointer; }
+        .result-item:active { background: #444; }
+
+        .selected-info { background: #1a2634; padding: 15px; border-radius: 12px; border-left: 5px solid var(--primary); margin-bottom: 15px; display: none; }
+        .selected-info h3 { margin: 0; font-size: 18px; color: var(--primary); }
+        .selected-info p { margin: 5px 0; font-size: 14px; color: #ccc; }
+
+        /* WhatsApp Reminder Button */
+        .btn-wa-reminder { display: inline-flex; align-items: center; gap: 8px; background: var(--whatsapp); color: white; padding: 8px 15px; border-radius: 8px; text-decoration: none; font-size: 13px; font-weight: bold; margin-top: 10px; border: none; cursor: pointer; }
+
+        .payment-box { background: var(--card); padding: 15px; border-radius: 12px; border: 1px solid #333; margin-bottom: 20px; }
+        input[type="number"], input[type="text"] { width: 100%; padding: 12px; margin-bottom: 10px; border: 1px solid #444; border-radius: 8px; background: #2d2d2d; color: white; outline: none; box-sizing: border-box; font-size: 15px; }
+        .btn-save { width: 100%; padding: 14px; background: var(--success); color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 16px; }
+
+        .ledger-row { background: var(--card); padding: 15px; border-radius: 12px; margin-bottom: 10px; border: 1px solid #333; display: flex; justify-content: space-between; align-items: center; border-left: 5px solid #555; }
+        .ledger-info h4 { margin: 0; font-size: 16px; display: flex; align-items: center; gap: 10px; }
+        .ledger-info p { margin: 3px 0; font-size: 12px; color: #888; }
+        .balance { text-align: right; }
+        .balance b { color: var(--danger); font-size: 18px; }
+
+        .wa-small-icon { color: var(--whatsapp); font-size: 18px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2 style="text-align:center; color:var(--primary);">📒 স্মার্ট বাকি খাতা</h2>
+    
+    <div class="search-container">
+        <input type="text" id="custSearch" class="search-input" placeholder="দোকানদারের নাম বা মোবাইল লিখুন..." onkeyup="searchCustomer()">
+        <div id="searchResults" class="search-results"></div>
+    </div>
+
+    <div id="selectedBox" class="selected-info">
+        <h3 id="dispName">দোকানের নাম</h3>
+        <p>বর্তমান বাকি: <b id="dispDue" style="color:var(--danger)">০</b> ৳</p>
+        <!-- তাগাদা বাটন -->
+        <button id="waBtn" class="btn-wa-reminder" onclick="sendWhatsAppReminder()">
+            <span>🟢</span> WhatsApp-এ তাগাদা পাঠান
+        </button>
+    </div>
+
+    <div class="payment-box">
+        <input type="number" id="payAmount" placeholder="জমার পরিমাণ (টাকা)">
+        <input type="text" id="payNote" placeholder="মন্তব্য (ঐচ্ছিক)">
+        <button class="btn-save" onclick="savePayment()">টাকা জমা করুন</button>
+    </div>
+
+    <hr style="border: 0.5px solid #333; margin-bottom: 20px;">
+
+    <div id="ledgerList"></div>
+</div>
+
+<script src="config.js"></script>
+
+<script>
+    let db, allCustomers = [], globalSummary = {}, selectedCustomerName = "";
+
+    openDB(function(database) {
+        db = database;
+        loadInitialData();
+    });
+
+    async function loadInitialData() {
+        const tx = db.transaction(["shops", "orders", "payments"], "readonly");
+        tx.objectStore("shops").getAll().onsuccess = e => { allCustomers = e.target.result; };
+        
+        let orders = [], payments = [];
+        tx.objectStore("orders").getAll().onsuccess = e => { orders = e.target.result; check(); };
+        tx.objectStore("payments").getAll().onsuccess = e => { payments = e.target.result; check(); };
+
+        function check() { if (orders && payments) calculateSummary(orders, payments); }
+    }
+
+    function calculateSummary(orders, payments) {
+        let summary = {};
+        orders.forEach(o => {
+            if(!summary[o.customer]) summary[o.customer] = { bill: 0, paid: 0 };
+            summary[o.customer].bill += o.total;
+        });
+        payments.forEach(p => {
+            if(!summary[p.customerName]) summary[p.customerName] = { bill: 0, paid: 0 };
+            summary[p.customerName].paid += p.amount;
+        });
+        globalSummary = summary;
+        displayLedgerList();
+    }
+
+    function searchCustomer() {
+        const term = document.getElementById('custSearch').value.toLowerCase();
+        const resultsDiv = document.getElementById('searchResults');
+        if (term.length < 1) { resultsDiv.style.display = 'none'; return; }
+
+        const filtered = allCustomers.filter(c => {
+            const nameMatch = c.name.toLowerCase().includes(term);
+            const phoneMatch = c.phones && c.phones.some(p => p.includes(term));
+            return nameMatch || phoneMatch;
+        });
+
+        resultsDiv.innerHTML = '';
+        filtered.forEach(c => {
+            resultsDiv.innerHTML += `
+                <div class="result-item" onclick="selectCustomer('${c.name.replace(/'/g, "\\'")}')">
+                    <b>${c.name}</b><br><small>${c.phones ? c.phones.join(', ') : ''}</small>
+                </div>`;
+        });
+        resultsDiv.style.display = 'block';
+    }
+
+    function selectCustomer(name) {
+        selectedCustomerName = name;
+        document.getElementById('custSearch').value = name;
+        document.getElementById('searchResults').style.display = 'none';
+        
+        const data = globalSummary[name] || { bill: 0, paid: 0 };
+        document.getElementById('dispName').innerText = name;
+        document.getElementById('dispDue').innerText = (data.bill - data.paid);
+        document.getElementById('selectedBox').style.display = 'block';
+    }
+
+    function savePayment() {
+        const amount = parseFloat(document.getElementById('payAmount').value);
+        const note = document.getElementById('payNote').value;
+        if(!selectedCustomerName || !amount) return alert("দোকানদার সিলেক্ট করুন এবং টাকার পরিমাণ দিন!");
+
+        const tx = db.transaction("payments", "readwrite");
+        tx.objectStore("payments").add({
+            id: Date.now(),
+            customerName: selectedCustomerName,
+            amount: amount,
+            note: note,
+            date: new Date().toLocaleString('bn-BD')
+        }).onsuccess = () => {
+            alert("সফলভাবে টাকা জমা হয়েছে!");
+            location.reload();
+        };
+    }
+
+    // নতুন ফাংশন: WhatsApp তাগাদা পাঠানো
+    function sendWhatsAppReminder() {
+        const due = document.getElementById('dispDue').innerText;
+        if (parseInt(due) <= 0) return alert("কোনো টাকা বাকি নেই!");
+
+        const customer = allCustomers.find(c => c.name === selectedCustomerName);
+        if (!customer || !customer.phones || customer.phones.length === 0) return alert("কাস্টমারের মোবাইল নাম্বার পাওয়া যায়নি!");
+
+        // কাস্টমারের প্রথম ফোন নাম্বারটি নেওয়া
+        let rawPhone = customer.phones[0];
+        let cleanPhone = rawPhone.replace(/\D/g, '');
+        if (!cleanPhone.startsWith('88')) cleanPhone = '88' + cleanPhone;
+
+        const message = `সম্মানিত ${selectedCustomerName},\nআপনার কাছে আমাদের দোকানের বর্তমান মোট বাকি আছে: *${due} ৳*।\nঅনুগ্রহ করে দ্রুত পাওনা পরিশোধ করুন।\nধন্যবাদ।`;
+        
+        const waURL = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
+        window.open(waURL, '_blank');
+    }
+
+    function displayLedgerList() {
+        const listDiv = document.getElementById('ledgerList');
+        listDiv.innerHTML = '<h3>বাকি তালিকা:</h3>';
+        
+        let hasDue = false;
+        Object.keys(globalSummary).sort().forEach(name => {
+            const due = globalSummary[name].bill - globalSummary[name].paid;
+            if(due > 0) {
+                hasDue = true;
+                listDiv.innerHTML += `
+                    <div class="ledger-row" onclick="selectCustomer('${name.replace(/'/g, "\\'")}')">
+                        <div class="ledger-info">
+                            <h4>${name} <span class="wa-small-icon">🟢</span></h4>
+                            <p>মোট বিল: ${globalSummary[name].bill} ৳ | জমা: ${globalSummary[name].paid} ৳</p>
+                        </div>
+                        <div class="balance">
+                            <b>${due} ৳</b>
+                        </div>
+                    </div>`;
+            }
+        });
+        if(!hasDue) listDiv.innerHTML += "<p style='color:#555; text-align:center;'>কারো কাছে কোন টাকা বাকি নেই।</p>";
+    }
+</script>
+</body>
+</html>

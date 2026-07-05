@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>আপনহাট - সাপ্লায়ার লিগ্যাল হাব (V19.2)</title>
+    <style>
+        :root { --primary: #1a237e; --success: #2e7d32; --danger: #c62828; --dark: #263238; --bg: #f0f2f5; }
+        body { font-family: 'Segoe UI', 'AdorshoLipi', sans-serif; background: var(--bg); margin: 0; padding: 0; }
+        
+        /* UI Styles */
+        .no-print { max-width: 600px; margin: auto; padding: 15px; padding-bottom: 60px; }
+        .header-ui { background: white; padding: 20px; text-align: center; border-bottom: 4px solid var(--primary); border-radius: 0 0 20px 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        .header-ui h2 { margin: 0; color: var(--primary); text-transform: uppercase; }
+
+        .tabs { display: flex; gap: 10px; margin: 20px 0; background: #ddd; padding: 5px; border-radius: 12px; }
+        .tab-btn { flex: 1; padding: 12px; border: none; background: transparent; cursor: pointer; font-weight: bold; border-radius: 10px; transition: 0.3s; }
+        .tab-btn.active { background: white; color: var(--primary); box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        
+        .card { background: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 20px rgba(0,0,0,0.05); }
+        input { width: 100%; padding: 12px; border: 1.5px solid #ddd; border-radius: 10px; box-sizing: border-box; font-size: 15px; margin-bottom: 12px; }
+        
+        .upload-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 15px; }
+        .scanner-btn { background: #f9f9f9; border: 1.2px dashed #999; padding: 10px 5px; border-radius: 10px; text-align: center; cursor: pointer; font-size: 10px; }
+        .preview-thumb { width: 100%; height: 55px; object-fit: cover; border-radius: 5px; margin-top: 5px; display: none; }
+        
+        canvas { border: 1px solid #000; background: #fff; width: 100%; height: 120px; border-radius: 10px; margin-top: 10px; }
+        
+        .record-card { background: white; padding: 15px; border-radius: 15px; margin-bottom: 15px; border-left: 6px solid var(--primary); }
+        .action-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 15px; }
+        .btn-action { padding: 10px 2px; border: none; border-radius: 6px; color: white; font-size: 10px; font-weight: bold; cursor: pointer; }
+
+        /* Camera */
+        #cameraModal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 5000; background: black; }
+        #videoFeed { width: 100%; height: 100%; object-fit: cover; }
+        .id-frame { width: 85vw; height: 54vw; border: 3px solid #00ff00; border-radius: 15px; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 0 5000px rgba(0,0,0,0.6); }
+        .capture-btn { position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); width: 70px; height: 70px; background: white; border-radius: 50%; border: 5px solid #555; }
+
+        /* --- PRINT AREA --- */
+        #printArea { display: none; }
+        .print-page { width: 210mm; min-height: 297mm; padding: 20mm 20mm; box-sizing: border-box; background: white; display: flex; flex-direction: column; margin: auto; }
+        .legal-page { width: 216mm; min-height: 356mm; padding: 105mm 20mm 20mm 20mm; box-sizing: border-box; }
+        .cv-header { display: flex; justify-content: space-between; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 20px; }
+        .cv-profile-img { width: 100px; height: 120px; border: 1px solid #000; object-fit: cover; }
+        .legal-text { text-align: justify; font-size: 15px; line-height: 1.6; color: #000; }
+        .legal-point { margin-bottom: 10px; }
+        .nid-grid { display: flex; justify-content: center; gap: 15px; margin-top: 15px; }
+        .nid-item { text-align: center; font-size: 11px; font-weight: bold; }
+        .nid-item img { width: 160px; height: 100px; object-fit: cover; border: 1px solid #000; border-radius: 5px; }
+        .sign-area { margin-top: auto; display: flex; justify-content: space-between; padding-bottom: 10px; }
+        .sign-box { text-align: center; width: 30%; font-size: 13px; font-weight: bold; }
+        .sign-img { width: 100%; height: 50px; border-bottom: 1.5px solid #000; margin-bottom: 5px; display: flex; align-items: center; justify-content: center; }
+        .sign-img img { max-width: 100%; max-height: 100%; object-fit: contain; }
+
+        @media print {
+            .no-print { display: none !important; }
+            #printArea { display: block !important; }
+            body { background: white; }
+            @page { margin: 10mm; } 
+        }
+    </style>
+</head>
+<body>
+
+<div class="no-print">
+    <div class="header-ui"><h2>আপনহাট লিমিটেড</h2><small>সাপ্লায়ার লিগ্যাল কন্ট্রোল</small></div>
+    <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('entry')">➕ নতুন সাপ্লায়ার</button>
+        <button class="tab-btn" onclick="switchTab('vault')">📂 সাপ্লায়ার ভল্ট</button>
+    </div>
+
+    <div id="entrySection" class="card">
+        <input type="text" id="pName" placeholder="সাপ্লায়ারের পূর্ণ নাম">
+        <input type="text" id="pShop" placeholder="প্রতিষ্ঠানের নাম ও এলাকা">
+        <input type="text" id="pNidNum" placeholder="NID নম্বর">
+        <input type="text" id="pPhone" placeholder="মোবাইল নম্বর">
+        <input type="number" id="pPenalty" value="200000" placeholder="জরিমানা">
+
+        <div class="upload-grid">
+            <div class="scanner-btn" onclick="openScanner('front')"><span>📸 NID সামনে</span><img id="thumb-front" class="preview-thumb"></div>
+            <div class="scanner-btn" onclick="openScanner('back')"><span>📸 NID পিছনে</span><img id="thumb-back" class="preview-thumb"></div>
+            <div class="scanner-btn" onclick="openScanner('owner')"><span>👤 প্রোফাইল ছবি</span><img id="thumb-owner" class="preview-thumb"></div>
+        </div>
+        <div class="upload-grid"><div class="scanner-btn" style="grid-column: span 3;" onclick="openScanner('sig')"><span>📸 স্বাক্ষর স্ক্যান</span><img id="thumb-sig" class="preview-thumb"></div></div>
+
+        <label style="font-size:12px; font-weight:bold;">✍️ ডিজিটাল সই (স্ক্রিনে)</label>
+        <canvas id="sig-canvas"></canvas>
+        <button onclick="ctx.clearRect(0,0,canvas.width,canvas.height)">মুছুন</button>
+        
+        <button onclick="saveSupplier()" style="width:100%; padding:18px; margin-top:20px; background:var(--success); color:white; border:none; border-radius:12px; font-weight:bold;">📂 সাপ্লায়ার সেভ করুন</button>
+    </div>
+
+    <div id="vaultSection" style="display:none;">
+        <input type="text" id="search" placeholder="সাপ্লায়ার বা প্রতিষ্ঠানের নাম দিয়ে খুঁজুন..." onkeyup="renderVault()" style="margin-bottom:15px;">
+        <div id="vaultList"></div>
+    </div>
+</div>
+
+<div id="cameraModal">
+    <video id="videoFeed" autoplay playsinline></video>
+    <div class="id-frame" id="scannerFrame"></div>
+    <div class="capture-btn" onclick="capturePhoto()"></div>
+    <button onclick="closeScanner()" style="position:absolute; top:20px; left:20px; color:white; background:red; border:none; padding:5px 10px;">বাতিল</button>
+</div>
+
+<div id="printArea"></div>
+
+<script src="config.js"></script>
+<script>
+    let db, currentType = "", stream = null, imgs = { front: "", back: "", owner: "", sig: "" };
+
+    // মাস্টার ডাটাবেস ওপেন
+    openDB(function(database) {
+        db = database;
+        renderVault();
+    });
+
+    function switchTab(tab) {
+        document.getElementById('entrySection').style.display = (tab === 'entry') ? 'block' : 'none';
+        document.getElementById('vaultSection').style.display = (tab === 'vault') ? 'block' : 'none';
+        const btns = document.querySelectorAll('.tab-btn');
+        btns[0].classList.toggle('active', tab === 'entry');
+        btns[1].classList.toggle('active', tab === 'vault');
+    }
+
+    async function openScanner(type) {
+        currentType = type;
+        const frame = document.getElementById('scannerFrame');
+        if(type === 'owner') { frame.style.width = "60vw"; frame.style.height = "75vw"; }
+        else if(type === 'sig') { frame.style.width = "80vw"; frame.style.height = "35vw"; }
+        else { frame.style.width = "85vw"; frame.style.height = "54vw"; }
+        document.getElementById('cameraModal').style.display = 'block';
+        try {
+            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+            document.getElementById('videoFeed').srcObject = stream;
+        } catch (e) { alert("ক্যামেরা পাওয়া যায়নি বা অনুমতি নেই!"); }
+    }
+
+    function closeScanner() {
+        if(stream) stream.getTracks().forEach(t => t.stop());
+        document.getElementById('cameraModal').style.display = 'none';
+    }
+
+    function capturePhoto() {
+        const video = document.getElementById('videoFeed');
+        const canvasCap = document.createElement('canvas');
+        const frame = document.getElementById('scannerFrame').getBoundingClientRect();
+        const videoRect = video.getBoundingClientRect();
+        const scaleX = video.videoWidth / videoRect.width;
+        const scaleY = video.videoHeight / videoRect.height;
+        const sx = (frame.left - videoRect.left) * scaleX;
+        const sy = (frame.top - videoRect.top) * scaleY;
+        const sW = frame.width * scaleX; const sH = frame.height * scaleY;
+        canvasCap.width = sW; canvasCap.height = sH;
+        canvasCap.getContext('2d').drawImage(video, sx, sy, sW, sH, 0, 0, sW, sH);
+        imgs[currentType] = canvasCap.toDataURL('image/jpeg', 0.8);
+        document.getElementById('thumb-' + currentType).src = imgs[currentType];
+        document.getElementById('thumb-' + currentType).style.display = 'block';
+        closeScanner();
+    }
+
+    const canvas = document.getElementById('sig-canvas');
+    const ctx = canvas.getContext('2d');
+    let drawing = false;
+    canvas.width = canvas.offsetWidth;
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#000";
+
+    const getPos = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        return { x: (e.touches ? e.touches[0].clientX : e.clientX) - rect.left, y: (e.touches ? e.touches[0].clientY : e.clientY) - rect.top };
+    };
+    canvas.onmousedown = (e) => { drawing = true; ctx.beginPath(); const p = getPos(e); ctx.moveTo(p.x, p.y); };
+    canvas.onmousemove = (e) => { if(drawing) { const p = getPos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); } };
+    canvas.onmouseup = () => drawing = false;
+    canvas.ontouchstart = (e) => { e.preventDefault(); drawing = true; ctx.beginPath(); const p = getPos(e); ctx.moveTo(p.x, p.y); };
+    canvas.ontouchmove = (e) => { if(drawing) { const p = getPos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); } };
+
+    function saveSupplier() {
+        if (!db) {
+            alert("ডাটাবেস প্রস্তুত নয়, দয়া করে একটু অপেক্ষা করুন।");
+            return;
+        }
+
+        const name = document.getElementById('pName').value.trim();
+        const shop = document.getElementById('pShop').value.trim();
+        const nid = document.getElementById('pNidNum').value.trim();
+        const phone = document.getElementById('pPhone').value.trim();
+        const penalty = document.getElementById('pPenalty').value;
+        const canvasSig = canvas.toDataURL('image/png');
+
+        if (!name) {
+            alert("দয়া করে সাপ্লায়ারের নাম লিখুন।");
+            return;
+        }
+        if (!imgs.owner) {
+            alert("সাপ্লায়ারের প্রোফাইল ছবি তোলা বাধ্যতামূলক।");
+            return;
+        }
+
+        const data = {
+            id: Date.now(),
+            name: name,
+            shop: shop,
+            nid: nid,
+            phone: phone,
+            penalty: penalty,
+            front: imgs.front, 
+            back: imgs.back, 
+            owner: imgs.owner,
+            sig: imgs.sig || canvasSig,
+            date: new Date().toLocaleDateString('bn-BD')
+        };
+
+        const tx = db.transaction("supplier_legal", "readwrite");
+        const store = tx.objectStore("supplier_legal");
+        
+        const request = store.add(data);
+        
+        request.onsuccess = () => { 
+            alert("সফলভাবে সেভ হয়েছে!"); 
+            location.reload(); 
+        };
+
+        request.onerror = (e) => {
+            console.error("Error saving supplier:", e);
+            alert("সেভ করতে সমস্যা হয়েছে। টেবিল বা ডাটাবেস এরর।");
+        };
+    }
+
+    function renderVault() {
+        if(!db) return;
+        const q = document.getElementById('search').value.toLowerCase();
+        const tx = db.transaction("supplier_legal", "readonly");
+        tx.objectStore("supplier_legal").getAll().onsuccess = e => {
+            const list = document.getElementById('vaultList');
+            list.innerHTML = '';
+            e.target.result.reverse().filter(d => d.name.toLowerCase().includes(q) || d.shop.toLowerCase().includes(q)).forEach(d => {
+                list.innerHTML += `
+                <div class="record-card">
+                    <b>${d.name}</b><p>${d.shop} | ${d.date}</p>
+                    <div class="action-grid">
+                        <button class="btn-action" style="background:var(--primary)" onclick="printFile(${d.id}, 'plain')">📜 সাধারণ</button>
+                        <button class="btn-action" style="background:var(--dark)" onclick="printFile(${d.id}, 'stamp')">⚖️ স্ট্যাম্প</button>
+                        <button class="btn-action" style="background:var(--danger)" onclick="deleteSupplier(${d.id})">🗑️ মুছুন</button>
+                    </div>
+                </div>`;
+            });
+        };
+    }
+
+    function printFile(id, mode) {
+        const tx = db.transaction("supplier_legal", "readonly");
+        tx.objectStore("supplier_legal").get(id).onsuccess = e => {
+            const d = e.target.result;
+            const container = document.getElementById('printArea');
+            let pgClass = (mode === 'stamp') ? 'legal-page' : 'print-page';
+            
+            container.innerHTML = `<div class="${pgClass}">
+                <div class="cv-header">
+                    <div><h1 style="margin:0; font-size:22px;">পাইকারি মালামাল সরবরাহ চুক্তিপত্র</h1><p>আপনহাট লিমিটেড | আইডি: AH-S-${d.id}</p></div>
+                    <img src="${d.owner}" class="cv-profile-img">
+                </div>
+                <div class="legal-text">
+                    অদ্য তারিখে আপনহাট লিমিটেড (মালিকপক্ষ) এবং <b>${d.name}</b>, প্রতিষ্ঠান: <b>${d.shop}</b> (সরবরাহকারী)-এর মধ্যে কনসাইনমেন্ট ভিত্তিতে মালামাল সরবরাহ চুক্তি স্বাক্ষরিত হইল। সরবরাহকারী নিম্নোক্ত শর্তসমূহ মানিয়া চলিতে বাধ্য থাকিবেন:<br><br>
+                    <div class="legal-point"><b>১. নমুনা ও মান:</b> কুরিয়ার বা অন্য মাধ্যমে প্রেরিত মালামাল অবশ্যই প্রদর্শিত "নমুনা (Sample)" অনুযায়ী হইতে হইবে। কোন অবস্থাতেই নকল বা নিম্নমানের মালামাল পাঠানো যাইবে না।</div>
+                    <div class="legal-point"><b>২. কুরিয়ার ও পরিবহন ঝুঁকি:</b> পরিবহনের সময় মালামাল ভাঙিলে বা নষ্ট হইলে তাহার সম্পূর্ণ আর্থিক দায়ভার সরবরাহকারী বহন করিবেন। নষ্ট মাল নিজ খরচে পরিবর্তন করিয়া দিতে হইবে।</div>
+                    <div class="legal-point"><b>৩. ইনভয়েস গরমিল:</b> প্রাপ্ত মালের ওজন বা সংখ্যা ইনভয়েসের সাথে না মিলিলে সরবরাহকারী তৎক্ষণাৎ অবশিষ্ট মাল পাঠাইতে বাধ্য থাকিবেন।</div>
+                    <div class="legal-point"><b>৪. প্রতারণা ও জরিমানা:</b> জেনেশুনে নকল বা মেয়াদোত্তীর্ণ পণ্য সরবরাহ করিয়া আপনহাট লিমিটেড-কে ক্ষতিগ্রস্ত করিলে গ্রহীতা দণ্ডবিধির ৪০৬/৪২০ ধারায় মামলা করিতে পারিবেন এবং সরবরাহকারী ক্ষতিপূরণ বাবদ <b>${d.penalty} ৳</b> প্রদান করিবেন।</div>
+                </div>
+                <div class="nid-grid">
+                    <div class="nid-item"><img src="${d.front}"><br>NID (সামনে)</div>
+                    <div class="nid-item"><img src="${d.back}"><br>NID (পিছনে)</div>
+                </div>
+                <div class="sign-area">
+                    <div class="sign-box"><div class="sign-img"><img src="${d.sig}"></div><b>সরবরাহকারীর স্বাক্ষর</b></div>
+                    <div class="sign-box"><b>সাক্ষীর স্বাক্ষর</b></div>
+                    <div class="sign-box"><b>আপনহাট কর্তৃপক্ষ</b></div>
+                </div>
+            </div>`;
+
+            setTimeout(() => { window.print(); }, 700);
+        };
+    }
+
+    function deleteSupplier(id) { if(confirm("মুছে ফেলতে চান?")) { const tx = db.transaction("supplier_legal", "readwrite"); tx.objectStore("supplier_legal").delete(id).onsuccess = () => renderVault(); } }
+</script>
+</body>
+</html>

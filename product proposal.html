@@ -1,0 +1,119 @@
+<!DOCTYPE html><html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WhatsApp Proposal Generator</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f4f4;
+      margin: 0;
+      padding: 20px;
+    }.container {
+  max-width: 700px;
+  margin: auto;
+  background: white;
+  padding: 25px;
+  border-radius: 12px;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+}
+
+h2 {
+  text-align: center;
+  color: #0f9d58;
+}
+
+label {
+  font-weight: bold;
+  display: block;
+  margin-top: 15px;
+}
+
+input {
+  width: 100%;
+  padding: 12px;
+  margin-top: 5px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  font-size: 16px;
+  box-sizing: border-box;
+}
+
+button {
+  margin-top: 20px;
+  padding: 12px 20px;
+  border: none;
+  border-radius: 8px;
+  background: #0f9d58;
+  color: white;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #0b7d45;
+}
+
+textarea {
+  width: 100%;
+  height: 260px;
+  margin-top: 20px;
+  padding: 15px;
+  border-radius: 10px;
+  border: 1px solid #ccc;
+  font-size: 15px;
+  box-sizing: border-box;
+  resize: vertical;
+}
+
+.copy-btn {
+  background: #2196f3;
+  margin-left: 10px;
+}
+
+.copy-btn:hover {
+  background: #0b7dda;
+}
+
+  </style>
+</head>
+<body><div class="container">
+  <h2>WhatsApp Proposal Generator</h2><label>আপনার নাম</label> <input type="text" id="name" placeholder="যেমন: পারভেজ">
+
+<label>আপনার ব্যবসার নাম</label> <input type="text" id="business" placeholder="যেমন: MS Trading">
+
+<label>প্রোডাক্টের নাম</label> <input type="text" id="product" placeholder="যেমন: APPLO Super Glue">
+
+<label>কত নিতে চান</label> <input type="text" id="quantity" placeholder="যেমন: ১ মাস্টার কার্টুন">
+
+<button onclick="generateMessage()">মেসেজ তৈরি করুন</button> <button class="copy-btn" onclick="copyMessage()">কপি করুন</button>
+
+  <textarea id="output" placeholder="এখানে মেসেজ তৈরি হবে..."></textarea></div><script>
+function generateMessage() {
+  let name = document.getElementById('name').value;
+  let business = document.getElementById('business').value;
+  let product = document.getElementById('product').value;
+  let quantity = document.getElementById('quantity').value;
+
+  let message = `আসসালামু আলাইকুম ভাই।
+আমি ${name}। আমি বর্তমানে বাজারে দোকানে দোকানে কিছু চলতি আইটেম সাপ্লাই দেওয়ার কাজ করছি।
+
+আপনাদের "${product}" প্রোডাক্টটি আমার কাছে ভালো লেগেছে এবং আমার এলাকার বাজারে এটা নিয়ে কাজ করার আগ্রহ আছে।
+
+আমি ${quantity} নিয়ে শুরু করতে চাই। যদি পাইকারি রেট, কার্টুনে কত পিস থাকে এবং ডেলিভারি সম্পর্কিত তথ্য জানাতেন তাহলে উপকার হতো।
+
+আমি "${business}" নামে কাজ করছি এবং দীর্ঘমেয়াদে নিয়মিত কাজ করার ইচ্ছা আছে ইনশাআল্লাহ।
+
+ধন্যবাদ ভাই 🌸`;
+
+  document.getElementById('output').value = message;
+}
+
+function copyMessage() {
+  let output = document.getElementById('output');
+  output.select();
+  document.execCommand('copy');
+  alert('মেসেজ কপি হয়েছে!');
+}
+</script></body>
+</html>

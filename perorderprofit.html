@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>আপন গ্রুপ - মেমো এডিট ও প্রফিট রিপোর্ট</title>
+    <style>
+        :root { --primary: #007bff; --success: #25D366; --danger: #dc3545; --warning: #ffc107; --bg: #121212; --card-bg: #1e1e1e; }
+        body { font-family: 'Segoe UI', sans-serif; background-color: var(--bg); color: white; padding: 10px; margin: 0; }
+        
+        .filter-box { background: var(--card-bg); padding: 12px; border-radius: 10px; border: 1px solid #333; margin-bottom: 12px; }
+        .filter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        input[type="date"], input[type="text"] { width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #444; background: #2d2d2d; color: white; box-sizing: border-box; outline: none; font-size: 14px; }
+        
+        .summary-bar { background: #1a2634; padding: 12px; border-radius: 10px; margin-bottom: 12px; border-left: 5px solid var(--primary); display: grid; grid-template-columns: 1fr 1fr 1fr; text-align: center; gap: 5px; }
+        .summary-bar div { display: flex; flex-direction: column; font-size: 11px; color: #aaa; }
+        .summary-bar div b { font-size: 15px; color: white; margin-top: 3px; }
+
+        .order-card { background: var(--card-bg); padding: 10px; border-radius: 10px; margin-bottom: 8px; border: 1px solid #333; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+        .select-box { width: 20px; height: 20px; cursor: pointer; }
+        .order-info { flex-grow: 1; }
+        .order-info h4 { margin: 0; font-size: 14px; color: #fff; }
+        .order-info p { margin: 1px 0; font-size: 10px; color: #aaa; }
+        
+        .order-action { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+        .edit-btn { background: var(--warning); color: black; border: none; padding: 4px 8px; border-radius: 4px; font-size: 10px; font-weight: bold; cursor: pointer; }
+        .owner-only-profit { color: var(--success); font-size: 9px; font-weight: bold; }
+
+        .print-btn-fixed { position: fixed; bottom: 20px; right: 20px; background: var(--primary); color: white; border: none; padding: 12px 20px; border-radius: 30px; font-weight: bold; box-shadow: 0 5px 15px rgba(0,0,0,0.5); cursor: pointer; z-index: 999; display: flex; align-items: center; gap: 8px; font-size: 14px; }
+
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--bg); z-index: 10000; overflow-y: auto; padding: 10px; box-sizing: border-box; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid #333; padding-bottom: 10px; }
+        
+        .edit-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        .edit-table th, .edit-table td { padding: 8px; border: 1px solid #444; text-align: center; }
+        .edit-table input { width: 50px; padding: 5px; background: #333; color: white; border: 1px solid #555; text-align: center; }
+
+        .print-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; background: #fff; color: #000; padding: 5px; }
+        .memo-wrap { border: 1px solid #000; padding: 8px; background: #fff; page-break-inside: avoid; display: flex; flex-direction: column; overflow: hidden; }
+        .memo-shop-header { text-align: center; border-bottom: 1px solid #000; padding-bottom: 4px; margin-bottom: 6px; }
+        .memo-shop-header h1 { margin: 0; font-size: 14px; color: #000; }
+        .memo-table { width: 100%; border-collapse: collapse; color: #000; }
+        .memo-table th, .memo-table td { text-align: left; padding: 3px; border: 0.5px solid #000; font-size: 8px; }
+        .footer-row { display: flex; justify-content: space-between; font-weight: bold; font-size: 10px; border-top: 1px solid #000; padding-top: 3px; }
+        .admin-profit-section { background: #e9f7ef; border: 1px dashed #27ae60; padding: 3px; margin-top: 5px; font-size: 8px; color: #1e8449; font-weight: bold; }
+
+        @media print {
+            @page { size: A4 portrait; margin: 3mm; }
+            body * { visibility: hidden; }
+            #printArea, #printArea * { visibility: visible; }
+            #printArea { position: absolute; left: 0; top: 0; width: 100%; display: grid !important; grid-template-columns: 1fr 1fr 1fr !important; gap: 8px; background: white; }
+            .admin-profit-section { display: none !important; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="mainView">
+    <h2 style="text-align:center; color:var(--primary); margin-bottom:10px;">📦 আপন গ্রুপ - ডেলিভারি লিস্ট</h2>
+
+    <div class="filter-box">
+        <div class="filter-grid">
+            <input type="date" id="dateFilter" onchange="renderOrders()">
+            <input type="text" id="searchOrders" placeholder="দোকান খুঁজুন..." onkeyup="renderOrders()">
+        </div>
+    </div>
+
+    <div class="summary-bar" id="profitSummary">
+        <div>বিক্রি <b id="totalSale">০</b></div>
+        <div>লাভ <b id="totalProfit" style="color:var(--success)">০</b></div>
+        <div>গড় লাভ <b id="avgProfit">০%</b></div>
+    </div>
+
+    <div style="display:flex; justify-content:space-between; font-size:11px; padding:0 5px 5px;">
+        <span>সিলেক্ট: <b id="selectedCount">০</b> টি</span>
+        <button onclick="clearSelection()" style="background:none; border:none; color:var(--danger); cursor:pointer;">সব বাতিল</button>
+    </div>
+
+    <div id="orderContainer"></div>
+
+    <button class="print-btn-fixed" onclick="showPrintPreview()">🖨️ প্রিভিউ ও প্রিন্ট</button>
+</div>
+
+<div id="editModal" class="modal">
+    <div class="modal-header">
+        <h3 style="margin:0;">অর্ডার এডিট করুন</h3>
+        <button onclick="closeModal('editModal')" style="background:red; color:white; border:none; padding:5px 10px;">বন্ধ</button>
+    </div>
+    <div id="editContent"></div>
+    <button onclick="updateOrder()" style="width:100%; background:var(--success); color:white; border:none; padding:15px; margin-top:20px; font-weight:bold; border-radius:8px;">পরিবর্তন সেভ করুন</button>
+</div>
+
+<div id="previewModal" class="modal">
+    <div class="modal-header">
+        <button onclick="closeModal('previewModal')" style="background:#444; color:white; border:none; padding:8px 15px;">← ব্যাক</button>
+        <h3 style="margin:0; font-size:16px;">A4 প্রিভিউ (৩-কলাম)</h3>
+        <button onclick="window.print()" style="background:var(--success); color:white; border:none; padding:8px 15px; font-weight:bold;">🖨️ প্রিন্ট</button>
+    </div>
+    <div id="printArea" class="print-grid"></div>
+</div>
+
+<script src="config.js"></script>
+
+<script>
+    let db, orders = [], selectedOrderIds = new Set();
+    let currentEditOrder = null;
+    let originalOrderState = null; // এডিট করার আগের অবস্থা রাখার জন্য
+
+    openDB(function(database) {
+        db = database;
+        loadOrders();
+    });
+
+    async function loadOrders() {
+        const tx = db.transaction("orders", "readonly");
+        tx.objectStore("orders").getAll().onsuccess = e => {
+            orders = e.target.result;
+            renderOrders();
+        };
+    }
+
+    function renderOrders() {
+        const container = document.getElementById('orderContainer');
+        const searchTerm = document.getElementById('searchOrders').value.toLowerCase();
+        const filterDate = document.getElementById('dateFilter').value; 
+        
+        container.innerHTML = '';
+        let totalSale = 0, totalProfit = 0, totalCost = 0;
+
+        orders.slice().reverse().forEach(o => {
+            const orderDateStr = new Date(o.id).toISOString().split('T')[0]; 
+            const matchesName = o.customer.toLowerCase().includes(searchTerm);
+            const matchesDate = filterDate === '' || filterDate === orderDateStr;
+
+            if(matchesName && matchesDate) {
+                const isChecked = selectedOrderIds.has(o.id.toString()) ? 'checked' : '';
+                const profit = o.total - (o.costTotal || 0);
+                
+                totalSale += o.total;
+                totalProfit += profit;
+                totalCost += (o.costTotal || 0);
+
+                container.innerHTML += `
+                    <div class="order-card">
+                        <input type="checkbox" class="select-box" value="${o.id}" ${isChecked} onchange="toggleSelect(this)">
+                        <div class="order-info">
+                            <h4>${o.customer}</h4>
+                            <p>${o.date} | 📞 ${o.phone || 'N/A'}</p>
+                        </div>
+                        <div class="order-action">
+                            <b>${o.total.toFixed(0)} ৳</b>
+                            <span class="owner-only-profit">লাভ: ${profit.toFixed(0)} ৳</span>
+                            <button class="edit-btn" onclick="openEditModal(${o.id})">✏️ এডিট</button>
+                        </div>
+                    </div>`;
+            }
+        });
+
+        document.getElementById('totalSale').innerText = totalSale.toFixed(0) + " ৳";
+        document.getElementById('totalProfit').innerText = totalProfit.toFixed(0) + " ৳";
+        const avg = totalCost > 0 ? ((totalProfit / totalCost) * 100).toFixed(1) : 0;
+        document.getElementById('avgProfit').innerText = avg + "%";
+    }
+
+    function openEditModal(id) {
+        const order = orders.find(o => o.id === id);
+        currentEditOrder = JSON.parse(JSON.stringify(order));
+        originalOrderState = JSON.parse(JSON.stringify(order)); // ব্যাকআপ রাখা হলো
+        
+        const content = document.getElementById('editContent');
+        
+        let rows = currentEditOrder.items.map((it, i) => `
+            <tr>
+                <td>${it.name}</td>
+                <td><input type="number" value="${it.qty}" onchange="updateEditItem(${i}, 'qty', this.value)"></td>
+                <td><input type="number" value="${it.price}" onchange="updateEditItem(${i}, 'price', this.value)"></td>
+            </tr>
+        `).join('');
+
+        content.innerHTML = `
+            <div style="background:#222; padding:15px; border-radius:10px;">
+                <p>দোকান: <b>${currentEditOrder.customer}</b></p>
+                <table class="edit-table">
+                    <tr><th>আইটেম</th><th>QTY</th><th>দাম</th></tr>
+                    ${rows}
+                </table>
+            </div>
+        `;
+        document.getElementById('editModal').style.display = 'block';
+    }
+
+    function updateEditItem(index, field, value) {
+        currentEditOrder.items[index][field] = parseFloat(value) || 0;
+    }
+
+    // এডিট করার সময় স্টক অ্যাডজাস্টমেন্ট লজিক
+    async function updateOrder() {
+        let newTotal = 0, newCostTotal = 0;
+        currentEditOrder.items.forEach(it => {
+            newTotal += it.qty * it.price;
+            newCostTotal += it.qty * (it.cost || 0);
+        });
+        currentEditOrder.total = newTotal;
+        currentEditOrder.costTotal = newCostTotal;
+
+        const tx = db.transaction(["orders", "products"], "readwrite");
+        const orderStore = tx.objectStore("orders");
+        const productStore = tx.objectStore("products");
+
+        // স্টক অ্যাডজাস্টমেন্ট লুপ
+        currentEditOrder.items.forEach((newItem, index) => {
+            const oldItem = originalOrderState.items[index];
+            const pId = newItem.pId;
+
+            if(pId && oldItem) {
+                const diff = oldItem.qty - newItem.qty; // যদি পুরাতন ৫ হয় আর নতুন ৩ হয়, তবে +২ (স্টকে ফিরবে)
+                
+                productStore.get(pId).onsuccess = (e) => {
+                    const product = e.target.result;
+                    if(product) {
+                        product.stock = (parseFloat(product.stock) || 0) + diff;
+                        productStore.put(product);
+                    }
+                };
+            }
+        });
+
+        orderStore.put(currentEditOrder).onsuccess = () => {
+            alert("অর্ডার ও স্টক আপডেট হয়েছে!");
+            closeModal('editModal');
+            loadOrders();
+        };
+    }
+
+    function toggleSelect(cb) {
+        if(cb.checked) selectedOrderIds.add(cb.value);
+        else selectedOrderIds.delete(cb.value);
+        document.getElementById('selectedCount').innerText = selectedOrderIds.size;
+    }
+
+    function clearSelection() {
+        selectedOrderIds.clear();
+        document.getElementById('selectedCount').innerText = '০';
+        renderOrders();
+    }
+
+    function showPrintPreview() {
+        if(selectedOrderIds.size === 0) return alert("মেমো সিলেক্ট করুন!");
+        const printArea = document.getElementById('printArea');
+        printArea.innerHTML = '';
+        selectedOrderIds.forEach(id => {
+            const order = orders.find(o => o.id.toString() === id);
+            if(order) printArea.innerHTML += generateMemoHTML(order);
+        });
+        document.getElementById('mainView').style.display = 'none';
+        document.getElementById('previewModal').style.display = 'block';
+    }
+
+    function generateMemoHTML(o) {
+        const profit = o.total - (o.costTotal || 0);
+        const profitPercent = (o.costTotal > 0) ? ((profit / o.costTotal) * 100).toFixed(1) : 0;
+        let itemsHtml = o.items.map((it, i) => `
+            <tr><td>${i+1}</td><td style="font-weight:bold;">${it.name}</td><td>${it.qty}</td><td>${it.price}</td><td>${(it.qty * it.price).toFixed(0)}</td></tr>
+        `).join('');
+        return `
+            <div class="memo-wrap">
+                <div class="memo-shop-header"><h1>আপন গ্রুপ</h1><p>কাটখাল বাজার | ০১৪০৭-২৮১৪৭৩</p></div>
+                <div class="memo-customer-info">দোকান: <b>${o.customer}</b><br>ফোন: ${o.phone || 'N/A'}<br>তাং: ${o.date.split(',')[0]}</div>
+                <table class="memo-table">
+                    <thead><tr><th>#</th><th>আইটেম</th><th>Q</th><th>দর</th><th>মোট</th></tr></thead>
+                    <tbody>${itemsHtml}</tbody>
+                </table>
+                <div class="memo-footer">
+                    <div class="footer-row"><span>মোট বিল:</span><span>${o.total.toFixed(0)} ৳</span></div>
+                    <div class="admin-profit-section">লাভ: ${profit.toFixed(0)} ৳ (${profitPercent}%)</div>
+                </div>
+            </div>`;
+    }
+
+    function closeModal(id) {
+        document.getElementById(id).style.display = 'none';
+        document.getElementById('mainView').style.display = 'block';
+    }
+</script>
+</body>
+</html>

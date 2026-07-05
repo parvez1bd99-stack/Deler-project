@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>চকবাজার সামারি</title>
+
+<style>
+:root { 
+    --primary: #6f42c1; 
+    --success: #28a745; 
+    --danger: #ff4d4d; 
+    --bg: #121212; 
+}
+
+body { 
+    font-family: 'Segoe UI', sans-serif; 
+    background-color: var(--bg); 
+    color: white; 
+    padding: 10px; 
+    margin: 0; 
+}
+
+.container {
+    max-width: 600px;
+    margin: auto;
+}
+
+.card, .filter-card {
+    background: #1e1e1e; 
+    padding: 12px; 
+    border-radius: 12px; 
+    border: 1px solid #333; 
+    margin-bottom: 12px; 
+}
+
+input[type="date"] { 
+    width: 100%; 
+    padding: 12px; 
+    border-radius: 8px; 
+    background: #2d2d2d; 
+    color: white; 
+    border: 1px solid #444; 
+    font-size: 14px;
+}
+
+.summary-table { 
+    width: 100%; 
+    border-collapse: collapse; 
+    margin-top: 10px; 
+    font-size: 14px;
+}
+
+.summary-table th, 
+.summary-table td { 
+    padding: 8px 5px; 
+    border-bottom: 1px solid #333; 
+}
+
+.qty-badge { 
+    background: var(--primary); 
+    padding: 4px 8px; 
+    border-radius: 20px; 
+    font-size: 12px;
+}
+
+.toggle-btn { 
+    background: #444; 
+    border: none; 
+    padding: 12px; 
+    width: 100%; 
+    border-radius: 8px; 
+    font-weight: bold; 
+    color: white;
+    cursor: pointer;
+}
+
+.admin-box { 
+    background: #2d2d2d; 
+    padding: 12px; 
+    border-radius: 10px; 
+    display: none; 
+}
+
+.profit-row { 
+    display: flex; 
+    justify-content: space-between; 
+    margin: 8px 0; 
+    font-size: 14px; 
+}
+
+.net-profit { 
+    font-size: 18px; 
+    color: var(--success); 
+    font-weight: bold; 
+}
+
+.empty {
+    text-align: center;
+    padding: 20px;
+    color: #888;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<div class="filter-card">
+    <label style="font-size:12px; color:#aaa; display:block; margin-bottom:5px;">তারিখ নির্বাচন করুন</label>
+    <input type="date" id="summaryDate" onchange="generateSummary()">
+</div>
+
+<div class="card">
+    <h2 style="text-align:center;color:#6f42c1;">🛒 চকবাজার লিস্ট</h2>
+    <div id="summaryContent"></div>
+</div>
+
+<button class="toggle-btn" onclick="toggleAdmin()">📊 আজকের লাভ-ক্ষতির হিসাব দেখুন</button>
+
+<div class="admin-box" id="adminBox">
+    <div class="profit-row">
+        <span>মোট বিক্রি</span>
+        <b id="totalSell">0</b>
+    </div>
+
+    <div class="profit-row">
+        <span>মোট কেনা দাম (Cost)</span>
+        <b id="totalCost">0</b>
+    </div>
+
+    <div class="profit-row">
+        <span>গ্রস লাভ</span>
+        <b id="grossProfit">0</b>
+    </div>
+
+    <div class="profit-row">
+        <span>অন্যান্য খরচ (Expenses)</span>
+        <b id="totalExpense">0</b>
+    </div>
+
+    <div class="profit-row net-profit" style="border-top:1px solid #444; padding-top:10px;">
+        <span>নিট লাভ</span>
+        <b id="netProfit">0</b>
+    </div>
+</div>
+
+</div>
+
+<!-- মাস্টার কনফিগারেশন ফাইল লিঙ্ক -->
+<script src="config.js"></script>
+
+<script>
+let db;
+
+// config.js এর মাধ্যমে ডাটাবেস ওপেন করা
+openDB(function(database) {
+    db = database;
+    generateSummary();
+});
+
+function generateSummary() {
+    if(!db) return;
+
+    const selectedDate = document.getElementById('summaryDate').value;
+
+    const tx = db.transaction(["orders", "expenses"], "readonly");
+    const orderStore = tx.objectStore("orders");
+    const expenseStore = tx.objectStore("expenses");
+
+    orderStore.getAll().onsuccess = e => {
+        const orders = e.target.result;
+        let itemSummary = {};
+        let tSell = 0;
+        let tCost = 0;
+        let hasData = false;
+
+        orders.forEach(o => {
+            // আইডি থেকে ডেট বের করার লজিক (YYYY-MM-DD)
+            const orderDateStr = new Date(o.id).toISOString().split('T')[0];
+
+            if(selectedDate === "" || orderDateStr === selectedDate){
+                hasData = true;
+                o.items.forEach(it => {
+                    itemSummary[it.name] = (itemSummary[it.name] || 0) + it.qty;
+                    tSell += (it.price * it.qty);
+                    tCost += (it.cost * it.qty);
+                });
+            }
+        });
+
+        expenseStore.getAll().onsuccess = ev => {
+            let tExp = 0;
+            ev.target.result.forEach(ex => {
+                if(selectedDate === "" || ex.date === selectedDate){
+                    tExp += ex.amount;
+                }
+            });
+            renderResults(itemSummary, tSell, tCost, tExp, hasData);
+        };
+    };
+}
+
+function renderResults(items, sell, cost, exp, hasData){
+    const div = document.getElementById('summaryContent');
+
+    if(!hasData){
+        div.innerHTML = `<div class="empty">এই তারিখে কোনো অর্ডার নেই</div>`;
+    } else {
+        let html = `<table class="summary-table">
+        <tr><th style="text-align:left;">আইটেম</th><th style="text-align:right;">মোট পরিমাণ</th></tr>`;
+
+        // নাম অনুযায়ী সাজিয়ে দেখানো
+        Object.keys(items).sort().forEach(name => {
+            html += `<tr>
+            <td style="text-align:left;">${name}</td>
+            <td style="text-align:right;"><span class="qty-badge">${items[name]} পিস</span></td>
+            </tr>`;
+        });
+
+        html += "</table>";
+        div.innerHTML = html;
+    }
+
+    document.getElementById('totalSell').innerText = sell + " ৳";
+    document.getElementById('totalCost').innerText = cost + " ৳";
+
+    let gross = sell - cost;
+    document.getElementById('grossProfit').innerText = gross + " ৳";
+
+    document.getElementById('totalExpense').innerText = exp + " ৳";
+    document.getElementById('netProfit').innerText = (gross - exp) + " ৳";
+}
+
+function toggleAdmin(){
+    let box = document.getElementById('adminBox');
+    box.style.display = (box.style.display === 'block') ? 'none' : 'block';
+}
+</script>
+
+</body>
+</html>

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ক্যাশ ও খরচ ট্র্যাকার - V18</title>
+    <style>
+        :root { --primary: #007bff; --success: #28a745; --danger: #dc3545; --warning: #ff9800; --bg: #121212; }
+        body { font-family: 'Segoe UI', sans-serif; background-color: var(--bg); color: white; padding: 15px; margin: 0; }
+        .container { max-width: 500px; margin: auto; background: #1e1e1e; padding: 20px; border-radius: 15px; border: 1px solid #333; }
+        
+        label { display: block; margin-bottom: 5px; font-size: 13px; color: #aaa; }
+        input, select { width: 100%; padding: 12px; margin-bottom: 12px; border: 1px solid #444; border-radius: 8px; background: #2d2d2d; color: white; outline: none; box-sizing: border-box; font-size: 15px; }
+        
+        /* নতুন ৩-বাটন সিলেক্টর */
+        .type-selector { display: flex; flex-direction: column; gap: 8px; margin-bottom: 15px; }
+        .type-btn { padding: 12px; border-radius: 8px; border: 1.5px solid #444; background: #252525; color: #888; cursor: pointer; text-align: center; font-weight: bold; font-size: 14px; transition: 0.2s; }
+        
+        .type-btn.active-in { background: #1a3a2a; color: var(--success); border-color: var(--success); }
+        .type-btn.active-biz { background: #3d1515; color: var(--danger); border-color: var(--danger); }
+        .type-btn.active-pers { background: #3d2a15; color: var(--warning); border-color: var(--warning); }
+
+        .btn-save { width: 100%; padding: 15px; background: var(--primary); color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 16px; margin-top: 10px; }
+        
+        .expense-card { background: #2d2d2d; padding: 12px; border-radius: 10px; margin-top: 10px; border-left: 5px solid #444; display: flex; justify-content: space-between; align-items: center; }
+        .expense-info b { font-size: 15px; color: #fff; display: block; }
+        .expense-info small { color: #888; font-size: 11px; }
+        .cat-label { font-size: 9px; padding: 2px 6px; border-radius: 4px; text-transform: uppercase; font-weight: bold; margin-bottom: 4px; display: inline-block; }
+        
+        .del-btn { color: #555; cursor: pointer; font-size: 18px; margin-left: 15px; background: none; border: none; }
+        
+        .summary-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 20px; }
+        .sum-box { background: #1a2634; padding: 10px 5px; border-radius: 10px; text-align: center; border: 1px solid #333; }
+        .sum-box span { font-size: 9px; color: #aaa; display: block; margin-bottom: 3px; }
+        .sum-box b { font-size: 12px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2 style="text-align:center; color:#fff; margin-bottom: 20px;">💰 ক্যাশ ও খরচ ম্যানেজার</h2>
+    
+    <label>লেনদেনের ধরন বাছাই করুন:</label>
+    <div class="type-selector">
+        <div id="btnIn" class="type-btn" onclick="setType('in')">🟢 ক্যাশ ইন (পুঁজি/বিনিয়োগ)</div>
+        <div id="btnBiz" class="type-btn active-biz" onclick="setType('biz_out')">🔴 ব্যবসায়িক খরচ (Cash Out)</div>
+        <div id="btnPers" class="type-btn" onclick="setType('pers_out')">🟠 ব্যক্তিগত উত্তোলন (Cash Out)</div>
+    </div>
+
+    <input type="hidden" id="tranType" value="biz_out">
+
+    <label>তারিখ:</label>
+    <input type="date" id="expDate">
+    
+    <label>সুনির্দিষ্ট কারণ (টাইপ করুন):</label>
+    <input type="text" id="expReason" placeholder="যেমন: কুরিয়ার বিল, নাস্তা, নিজের জন্য খরচ ইত্যাদি">
+    
+    <label>টাকার পরিমাণ (৳):</label>
+    <input type="number" id="expAmount" placeholder="০.০০">
+
+    <label>নোট (ঐচ্ছিক):</label>
+    <input type="text" id="expNote" placeholder="ছোট কোনো তথ্য...">
+    
+    <button class="btn-save" onclick="saveExpense()">লেনদেন সেভ করুন</button>
+    
+    <div id="expenseList" style="margin-top:20px;"></div>
+
+    <div class="summary-grid">
+        <div class="sum-box">
+            <span>ক্যাশ ইন:</span>
+            <b style="color:var(--success);" id="sumIn">০ ৳</b>
+        </div>
+        <div class="sum-box">
+            <span>ব্যবসায়িক খরচ:</span>
+            <b style="color:var(--danger);" id="sumBiz">০ ৳</b>
+        </div>
+        <div class="sum-box">
+            <span>পার্সোনাল:</span>
+            <b style="color:var(--warning);" id="sumPers">০ ৳</b>
+        </div>
+    </div>
+</div>
+
+<script src="config.js"></script>
+
+<script>
+    let db;
+    document.getElementById('expDate').valueAsDate = new Date();
+
+    openDB(function(database) {
+        db = database;
+        displayExpenses();
+    });
+
+    function setType(type) {
+        document.getElementById('tranType').value = type;
+        document.getElementById('btnIn').className = 'type-btn' + (type === 'in' ? ' active-in' : '');
+        document.getElementById('btnBiz').className = 'type-btn' + (type === 'biz_out' ? ' active-biz' : '');
+        document.getElementById('btnPers').className = 'type-btn' + (type === 'pers_out' ? ' active-pers' : '');
+    }
+
+    function saveExpense() {
+        const type = document.getElementById('tranType').value;
+        const date = document.getElementById('expDate').value;
+        const reason = document.getElementById('expReason').value.trim();
+        const amount = parseFloat(document.getElementById('expAmount').value);
+        const note = document.getElementById('expNote').value.trim();
+
+        if(!reason || !amount) return alert("কারণ এবং পরিমাণ দিন!");
+
+        const tx = db.transaction("expenses", "readwrite");
+        const store = tx.objectStore("expenses");
+        
+        // পুরাতন reason ফিল্ডের জায়গায় reason সেভ হচ্ছে
+        store.add({ id: Date.now(), date, type, reason, amount, note }).onsuccess = () => {
+            document.getElementById('expReason').value = '';
+            document.getElementById('expAmount').value = '';
+            document.getElementById('expNote').value = '';
+            displayExpenses();
+        };
+    }
+
+    function displayExpenses() {
+        const tx = db.transaction("expenses", "readonly");
+        const store = tx.objectStore("expenses");
+        const today = document.getElementById('expDate').value;
+        
+        store.getAll().onsuccess = e => {
+            const list = document.getElementById('expenseList');
+            list.innerHTML = '<h3 style="font-size:14px; color:#666; margin-bottom:10px;">সাম্প্রতিক লেনদেন:</h3>';
+            
+            let dailyIn = 0, dailyBiz = 0, dailyPers = 0;
+            const data = e.target.result;
+
+            data.slice().reverse().forEach(ex => {
+                const type = ex.type;
+                if(ex.date === today) {
+                    if(type === 'in') dailyIn += ex.amount;
+                    else if(type === 'biz_out') dailyBiz += ex.amount;
+                    else if(type === 'pers_out') dailyPers += ex.amount;
+                }
+
+                let color = '#444', label = 'Unknown', sign = '';
+                if(type === 'in') { color = 'var(--success)'; label = 'CASH IN'; sign = '+'; }
+                else if(type === 'biz_out') { color = 'var(--danger)'; label = 'BIZ EXPENSE'; sign = '-'; }
+                else if(type === 'pers_out') { color = 'var(--warning)'; label = 'PERSONAL'; sign = '-'; }
+
+                list.innerHTML += `
+                <div class="expense-card" style="border-left-color: ${color}">
+                    <div class="expense-info">
+                        <span class="cat-label" style="background:${color}; color:#000;">${label}</span>
+                        <b>${ex.reason}</b>
+                        <small>${ex.date} ${ex.note ? '| ' + ex.note : ''}</small>
+                    </div>
+                    <div style="display:flex; align-items:center;">
+                        <b style="color:${color}">${sign} ${ex.amount} ৳</b>
+                        <button class="del-btn" onclick="deleteExpense(${ex.id})">🗑️</button>
+                    </div>
+                </div>`;
+            });
+
+            document.getElementById('sumIn').innerText = dailyIn + " ৳";
+            document.getElementById('sumBiz').innerText = dailyBiz + " ৳";
+            document.getElementById('sumPers').innerText = dailyPers + " ৳";
+        };
+    }
+
+    function deleteExpense(id) {
+        if(!confirm("মুছে ফেলতে চান?")) return;
+        const tx = db.transaction("expenses", "readwrite");
+        tx.objectStore("expenses").delete(id).onsuccess = () => displayExpenses();
+    }
+
+    document.getElementById('expDate').addEventListener('change', displayExpenses);
+</script>
+</body>
+</html>

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ডাটাবেস ক্লিনার - ShopDB</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #121212; color: white; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; text-align: center; }
+        .container { background: #1e1e1e; padding: 30px; border-radius: 15px; border: 1px solid #333; max-width: 400px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        h2 { color: #dc3545; margin-bottom: 15px; }
+        p { color: #bbb; font-size: 14px; margin-bottom: 25px; line-height: 1.5; }
+        .del-btn { background: #dc3545; color: white; border: none; padding: 15px 25px; border-radius: 10px; font-weight: bold; cursor: pointer; font-size: 16px; width: 100%; transition: 0.3s; }
+        .del-btn:hover { background: #c82333; }
+        #status { margin-top: 20px; font-weight: bold; padding: 10px; border-radius: 5px; display: none; }
+        .success { background: rgba(40, 167, 69, 0.2); color: #28a745; border: 1px solid #28a745; }
+        .error { background: rgba(220, 53, 69, 0.2); color: #ff7675; border: 1px solid #dc3545; }
+        .blocked { background: rgba(255, 193, 7, 0.2); color: #ffc107; border: 1px solid #ffc107; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>⚠️ ডাটাবেস মুছুন</h2>
+    <p>আপনি কি নিশ্চিত যে আপনি <b>ShopDB</b> ডাটাবেসটি মুছে ফেলতে চান? এটি ডিলিট করলে আপনার আগের সেভ করা সব প্রোডাক্ট, কাস্টমার এবং অর্ডারের তথ্য চিরতরে মুছে যাবে।</p>
+    
+    <button class="del-btn" onclick="confirmDelete()">ডাটাবেস ডিলিট করুন</button>
+    
+    <div id="status"></div>
+</div>
+
+<script>
+    function showStatus(text, className) {
+        const statusDiv = document.getElementById('status');
+        statusDiv.innerText = text;
+        statusDiv.className = className;
+        statusDiv.style.display = 'block';
+    }
+
+    function confirmDelete() {
+        if (!confirm("আপনি কি আসলেই ডাটাবেসটি ডিলিট করতে চান? এই কাজ আর ফিরে পাওয়া যাবে না।")) return;
+
+        // ডাটাবেস ডিলিট করার রিকোয়েস্ট
+        const deleteRequest = indexedDB.deleteDatabase("ShopDB");
+
+        // ১. সফলভাবে ডিলিট হলে
+        deleteRequest.onsuccess = function() {
+            showStatus("✅ ShopDB সফলভাবে ডিলিট হয়েছে!", "success");
+            console.log("Database deleted successfully.");
+            alert("সফল হয়েছে! এখন আপনি আপনার ভার্সন ১০-এর কোড ব্যবহার করতে পারেন।");
+        };
+
+        // ২. ডিলিট করতে গিয়ে এরর হলে
+        deleteRequest.onerror = function() {
+            showStatus("❌ ডিলিট করতে সমস্যা হয়েছে।", "error");
+            console.error("Error deleting database.");
+        };
+
+        // ৩. যদি অন্য ট্যাব ওপেন থাকে (সবচেয়ে কমন সমস্যা)
+        deleteRequest.onblocked = function() {
+            showStatus("⚠️ ডিলিট করা যাচ্ছে না! অন্য ট্যাব ওপেন আছে।", "blocked");
+            alert("আপনার ব্রাউজারে থাকা অন্য সব পেইজ (প্রোডাক্ট, নোটবুক ইত্যাদি) বন্ধ করুন এবং এই পেইজটি রিফ্রেশ দিয়ে আবার বাটনে ক্লিক করুন।");
+            console.warn("Database deletion blocked. Close other tabs.");
+        };
+    }
+</script>
+
+</body>
+</html>

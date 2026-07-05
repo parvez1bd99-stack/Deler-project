@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>কাস্টমার ম্যানেজমেন্ট - V17.5 (Newest First)</title>
+    <style>
+        :root { 
+            --primary: #007bff; --success: #28a745; --whatsapp: #25d366; 
+            --danger: #dc3545; --warning: #ffc107; --bg: #121212; 
+            --card-bg: #1e1e1e; --text-gray: #aaa;
+        }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: white; padding: 15px; margin: 0; }
+        .container { max-width: 500px; margin: auto; }
+        
+        .form-card { background: var(--card-bg); padding: 18px; border-radius: 15px; border: 1px solid #333; margin-bottom: 20px; }
+        h2 { text-align: center; color: var(--primary); margin: 0 0 15px 0; font-size: 20px; }
+        input { width: 100%; padding: 12px; margin-bottom: 10px; border: 1px solid #444; border-radius: 8px; background: #2d2d2d; color: white; box-sizing: border-box; font-size: 15px; outline: none; }
+        input:focus { border-color: var(--primary); }
+
+        .btn-group { display: flex; gap: 10px; }
+        .btn-save { flex: 2; padding: 14px; background: var(--success); color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .btn-cancel { flex: 1; padding: 14px; background: #444; color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; display: none; }
+
+        .search-box-container { position: sticky; top: 0; background: var(--bg); padding: 10px 0; z-index: 1000; }
+        .search-input { 
+            border: 2px solid var(--primary); 
+            background: #252525 !important; 
+            font-size: 16px; 
+            font-weight: bold;
+            color: #00ff88 !important;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5); 
+            margin-bottom: 0;
+        }
+
+        /* কার্ড ডিজাইন */
+        .customer-card { background: var(--card-bg); padding: 15px; border-radius: 15px; margin-top: 15px; border: 1px solid #333; position: relative; border-left: 5px solid transparent; transition: 0.3s; }
+        .customer-card.new-entry { border-left-color: var(--success); } /* নতুন এন্ট্রির জন্য আলাদা বর্ডার */
+        
+        .shop-name { font-size: 18px; font-weight: bold; color: #fff; display: block; padding-right: 75px; }
+        .shop-note { font-size: 12px; color: var(--warning); display: block; font-style: italic; margin-top: 2px; }
+        .address { font-size: 12px; color: var(--text-gray); display: block; margin-top: 4px; }
+
+        .phone-section { margin-top: 10px; }
+        .phone-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px; background: #252525; padding: 6px 10px; border-radius: 6px; }
+        .phone-number { font-size: 14px; color: #00ff88; }
+        
+        .action-icons { display: flex; gap: 12px; }
+        .icon-link { color: inherit; text-decoration: none; }
+        .call-icon { color: #007bff; }
+        .wa-icon { color: var(--whatsapp); }
+
+        .card-tools { position: absolute; top: 12px; right: 12px; display: flex; gap: 6px; }
+        .tool-btn { background: #2d2d2d; border: 1px solid #444; width: 32px; height: 32px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; color: white; }
+
+        .btn-order-short { 
+            width: 100%; padding: 12px; background: var(--primary); color: white; 
+            border: none; border-radius: 10px; font-weight: bold; cursor: pointer; 
+            margin-top: 12px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; text-decoration: none;
+        }
+
+        svg { width: 18px; height: 18px; fill: currentColor; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="form-card">
+        <h2 id="formTitle">কাস্টমার সেভ করুন</h2>
+        <input type="hidden" id="editId">
+        <input type="text" id="cName" placeholder="দোকানের নাম">
+        <input type="text" id="cNote" placeholder="দোকানের ধরন (যেমন: মুদি দোকান)">
+        <input type="text" id="cPhone" placeholder="মোবাইল নাম্বার">
+        <input type="text" id="cAddress" placeholder="ঠিকানা বা এলাকা">
+        
+        <div class="btn-group">
+            <button class="btn-save" onclick="saveCustomer()">
+                <svg viewBox="0 0 24 24"><path d="M17 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z"/></svg>
+                <span id="btnText">সেভ করুন</span>
+            </button>
+            <button class="btn-cancel" id="cancelBtn" onclick="resetForm()">বাতিল</button>
+        </div>
+    </div>
+
+    <div class="search-box-container">
+        <input type="text" id="searchInput" class="search-input" placeholder="🔍 নাম, ফোন বা এলাকা দিয়ে খুঁজুন..." oninput="filterList()">
+    </div>
+
+    <div id="customerList"></div>
+</div>
+
+<script src="config.js"></script>
+
+<script>
+    let db;
+    let allShops = []; 
+
+    openDB(function(database) {
+        db = database;
+        loadDataFromDB();
+    });
+
+    function loadDataFromDB() {
+        const tx = db.transaction("shops", "readonly");
+        tx.objectStore("shops").getAll().onsuccess = e => {
+            // ডাটাবেস থেকে পাওয়া সব ডাটা আইডি অনুযায়ী সাজানো (বড় আইডি মানে নতুন ডাটা)
+            allShops = e.target.result || [];
+            allShops.sort((a, b) => b.id - a.id); 
+            renderList(allShops);
+        };
+    }
+
+    function filterList() {
+        const inputVal = document.getElementById('searchInput').value;
+        const term = inputVal.toLowerCase().trim();
+
+        if (term === "") {
+            renderList(allShops);
+            return;
+        }
+
+        const filtered = allShops.filter(shop => {
+            const name = (shop.name || "").toLowerCase();
+            const note = (shop.note || "").toLowerCase();
+            const addr = (shop.address || "").toLowerCase();
+            const phones = shop.phones || [];
+            return name.includes(term) || note.includes(term) || addr.includes(term) || phones.some(p => p.includes(term));
+        });
+
+        renderList(filtered);
+    }
+
+    function renderList(dataList) {
+        const list = document.getElementById('customerList');
+        list.innerHTML = '';
+
+        if(dataList.length === 0) {
+            list.innerHTML = '<p style="text-align:center; color:#666; margin-top:30px;">কোনো কাস্টমার পাওয়া যায়নি!</p>';
+            return;
+        }
+
+        dataList.forEach((shop, index) => {
+            let phoneHtml = '';
+            const phones = Array.isArray(shop.phones) ? shop.phones : [shop.phones];
+            
+            phones.forEach(p => {
+                let cleanNum = p.replace(/\D/g, '');
+                if(!cleanNum.startsWith('88')) cleanNum = '88' + cleanNum;
+                phoneHtml += `
+                <div class="phone-row">
+                    <span class="phone-number">${p}</span>
+                    <div class="action-icons">
+                        <a href="tel:${p}" class="icon-link call-icon"><svg viewBox="0 0 24 24"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg></a>
+                        <a href="https://wa.me/${cleanNum}" target="_blank" class="icon-link wa-icon"><svg viewBox="0 0 24 24"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0 0 12.04 2zM7.5 6.91c.24 0 .44.01.66.01.23.01.46.01.69.51.24.53.82 2 1.01 2.4.08.18.15.39.02.63-.12.24-.19.39-.37.6-.18.21-.39.46-.55.62-.18.18-.36.37-.16.72.2.35.88 1.45 1.88 2.34 1.29 1.15 2.38 1.51 2.73 1.68.35.17.55.15.75-.08.21-.23.91-1.06 1.15-1.42.24-.36.48-.3.8-.18.33.12 2.1 1 2.47 1.18.36.18.61.27.7.42.09.15.09.87-.21 1.71-.31.84-1.52 1.38-2.09 1.42-.58.05-1.12.06-3.23-.77-2.53-1-4.13-3.58-4.26-3.75-.13-.17-.96-1.28-.96-2.45 0-1.17.61-1.75.83-1.99.24-.24.47-.3.62-.3z"/></svg></a>
+                    </div>
+                </div>`;
+            });
+
+            // প্রথম কার্ডটিতে (যাই নতুন) একটি বিশেষ ক্লাস দেওয়া হয়েছে
+            const isFirst = index === 0 ? 'new-entry' : '';
+
+            list.innerHTML += `
+            <div class="customer-card ${isFirst}">
+                <div class="card-tools">
+                    <button class="tool-btn" style="color:var(--warning)" onclick="editShop(${shop.id})"><svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button>
+                    <button class="tool-btn" style="color:var(--danger)" onclick="deleteShop(${shop.id})"><svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button>
+                </div>
+                <span class="shop-name">${shop.name}</span>
+                ${shop.note ? `<span class="shop-note">📝 ${shop.note}</span>` : ''}
+                <span class="address">📍 ${shop.address || 'ঠিকানা নেই'}</span>
+                <div class="phone-section">${phoneHtml}</div>
+                <a href="order.html?custId=${shop.id}" class="btn-order-short">📝 অর্ডার কাটুন</a>
+            </div>`;
+        });
+    }
+
+    function saveCustomer() {
+        const id = document.getElementById('editId').value;
+        const name = document.getElementById('cName').value.trim();
+        const note = document.getElementById('cNote').value.trim();
+        const phoneText = document.getElementById('cPhone').value.trim();
+        const address = document.getElementById('cAddress').value.trim();
+
+        if(!name || !phoneText) return alert("নাম এবং নাম্বার অবশ্যই দিন!");
+
+        const phones = phoneText.split(',').map(n => n.trim()).filter(n => n !== "");
+        const shop = { id: id ? parseInt(id) : Date.now(), name, note, phones, address };
+        
+        const tx = db.transaction("shops", "readwrite");
+        tx.objectStore("shops").put(shop).onsuccess = () => {
+            resetForm();
+            loadDataFromDB(); // ডাটা রিফ্রেশ হবে এবং সর্টিং এর কারণে নতুনটি উপরে আসবে
+            window.scrollTo({ top: 300, behavior: 'smooth' }); // সার্চ বক্সের কাছে স্ক্রল করবে
+        };
+    }
+
+    function editShop(id) {
+        const shop = allShops.find(s => s.id === id);
+        if(!shop) return;
+        document.getElementById('editId').value = shop.id;
+        document.getElementById('cName').value = shop.name;
+        document.getElementById('cNote').value = shop.note || '';
+        document.getElementById('cPhone').value = shop.phones.join(', ');
+        document.getElementById('cAddress').value = shop.address || '';
+        document.getElementById('formTitle').innerText = "তথ্য আপডেট করুন";
+        document.getElementById('btnText').innerText = "আপডেট কনফার্ম";
+        document.getElementById('cancelBtn').style.display = "block";
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function resetForm() {
+        document.getElementById('editId').value = '';
+        document.getElementById('cName').value = '';
+        document.getElementById('cNote').value = '';
+        document.getElementById('cPhone').value = '';
+        document.getElementById('cAddress').value = '';
+        document.getElementById('formTitle').innerText = "কাস্টমার সেভ করুন";
+        document.getElementById('btnText').innerText = "সেভ করুন";
+        document.getElementById('cancelBtn').style.display = "none";
+    }
+
+    function deleteShop(id) {
+        if(!confirm("মুছে ফেলতে চান?")) return;
+        const tx = db.transaction("shops", "readwrite");
+        tx.objectStore("shops").delete(id).onsuccess = () => loadDataFromDB();
+    }
+</script>
+
+</body>
+</html>

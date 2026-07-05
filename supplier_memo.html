@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>প্রফেশনাল সাপ্লায়ার মেমো - PDF</title>
+    <style>
+        :root { --primary: #4b0082; --success: #25D366; --bg: #121212; }
+        body { font-family: 'Segoe UI', Arial, sans-serif; background: var(--bg); color: white; padding: 10px; margin: 0; }
+        .container { max-width: 600px; margin: auto; }
+        
+        .no-print { background: #1e1e1e; padding: 15px; border-radius: 12px; border: 1px solid #333; margin-bottom: 15px; }
+        select, input[type="date"] { width: 100%; padding: 12px; border-radius: 8px; background: #2d2d2d; color: white; border: 1px solid #444; font-size: 16px; outline: none; margin-bottom: 10px; box-sizing: border-box; }
+        
+        .memo-content { background: white; color: black; padding: 30px; border-radius: 5px; margin-top: 15px; display: none; box-shadow: 0 0 10px rgba(255,255,255,0.1); }
+        
+        .memo-header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 15px; margin-bottom: 20px; }
+        .memo-header h1 { margin: 0; font-size: 24px; text-transform: uppercase; letter-spacing: 2px; }
+        
+        .info-grid { display: flex; justify-content: space-between; margin-bottom: 20px; font-size: 14px; }
+        
+        .memo-table { width: 100%; border-collapse: collapse; }
+        .memo-table th { background: #f0f0f0; border: 1px solid #000; padding: 10px; text-align: center; }
+        .memo-table td { border: 1px solid #ddd; padding: 10px; vertical-align: middle; }
+        
+        .item-img { width: 80px; height: 80px; object-fit: cover; border-radius: 5px; border: 1px solid #eee; display: block; margin: auto; }
+        .item-name { font-weight: bold; font-size: 16px; text-align: left; }
+        .item-qty { font-size: 22px; font-weight: bold; text-align: center; background: #f9f9f9; }
+
+        .action-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
+        .btn { padding: 15px; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; font-size: 14px; color: white; transition: 0.3s; }
+        .btn-wa { background: var(--success); }
+        .btn-pdf { background: #E74C3C; }
+        
+        .verify-footer { margin-top: 40px; border-top: 1px solid #ccc; padding-top: 10px; font-size: 10px; text-align: center; color: #777; font-style: italic; }
+
+        @media print {
+            .no-print, .action-btns { display: none !important; }
+            body { background: white; color: black; padding: 0; }
+            .memo-content { display: block !important; box-shadow: none; width: 100%; margin: 0; padding: 10px; border-radius: 0; }
+            .memo-table th { background: #eee !important; -webkit-print-color-adjust: exact; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="no-print">
+        <h2 style="text-align:center;">🏢 সাপ্লায়ার মেমো জেনারেটর</h2>
+        
+        <label style="font-size: 13px; color: #aaa;">সাপ্লায়ার সিলেক্ট করুন:</label>
+        <select id="supSelect" onchange="generateSupplierMemo()">
+            <option value="">সাপ্লায়ার বাছাই করুন...</option>
+        </select>
+
+        <label style="font-size: 13px; color: #aaa;">অর্ডারের তারিখ (ফিল্টার):</label>
+        <input type="date" id="dateFilter" onchange="generateSupplierMemo()">
+    </div>
+
+    <!-- মেমো এরিয়া -->
+    <div id="memoArea" class="memo-content">
+        <div class="memo-header">
+            <h1>অর্ডার রিকুইজিশন</h1>
+            <p id="supNameTitle" style="font-size: 18px; font-weight: bold; margin: 5px 0;"></p>
+        </div>
+
+        <div class="info-grid">
+            <div>
+                <strong>তারিখ:</strong> <span id="memoDate"></span><br>
+                <strong>আইডি:</strong> <span id="memoID"></span>
+            </div>
+            <div style="text-align: right;">
+                <strong>সাপ্লায়ার ফোন:</strong> <span id="supPhoneDisp"></span>
+            </div>
+        </div>
+
+        <table class="memo-table">
+            <thead>
+                <tr>
+                    <th>ছবি</th>
+                    <th>প্রোডাক্টের নাম</th>
+                    <th>পরিমাণ (QTY)</th>
+                </tr>
+            </thead>
+            <tbody id="itemList">
+                <!-- ডাটা এখানে আসবে -->
+            </tbody>
+        </table>
+
+        <div class="verify-footer">
+            <p>বি:দ্র: মাল রিসিভ করার ২৪ ঘণ্টার মধ্যে ভাঙ্গা বা নষ্ট মাল চিহ্নিত হলে তা পরিবর্তনযোগ্য হতে হবে।</p>
+            জেনারেট সময়: <span id="genTime"></span>
+        </div>
+    </div>
+
+    <div class="action-btns no-print" id="actionPanel" style="display:none;">
+        <button class="btn btn-wa" onclick="sendToSupplier()">WhatsApp-এ পাঠান</button>
+        <button class="btn btn-pdf" onclick="window.print()">Download PDF</button>
+    </div>
+</div>
+
+<!-- মাস্টার কনফিগারেশন ফাইল লিঙ্ক -->
+<script src="config.js"></script>
+
+<script>
+    let db, allSuppliers = [], allOrders = [], allProducts = [];
+
+    // config.js এর মাধ্যমে ডাটাবেস ওপেন করা
+    openDB(function(database) {
+        db = database;
+        loadInitialData();
+    });
+
+    function loadInitialData() {
+        const tx = db.transaction(["suppliers", "orders", "products"], "readonly");
+        
+        tx.objectStore("suppliers").getAll().onsuccess = e => {
+            allSuppliers = e.target.result;
+            const select = document.getElementById('supSelect');
+            select.innerHTML = '<option value="">সাপ্লায়ার বাছাই করুন...</option>';
+            allSuppliers.forEach(s => {
+                const opt = document.createElement('option');
+                opt.value = s.id;
+                opt.textContent = `${s.name} (${s.cat})`;
+                select.appendChild(opt);
+            });
+        };
+        tx.objectStore("orders").getAll().onsuccess = e => { allOrders = e.target.result; };
+        tx.objectStore("products").getAll().onsuccess = e => { allProducts = e.target.result; };
+    }
+
+    function generateSupplierMemo() {
+        const supId = document.getElementById('supSelect').value;
+        const selectedDate = document.getElementById('dateFilter').value;
+
+        if(!supId) {
+            document.getElementById('memoArea').style.display = 'none';
+            document.getElementById('actionPanel').style.display = 'none';
+            return;
+        }
+
+        const supplier = allSuppliers.find(s => s.id == supId);
+        
+        document.getElementById('supNameTitle').innerText = supplier.name;
+        document.getElementById('supPhoneDisp').innerText = Array.isArray(supplier.phone) ? supplier.phone.join(', ') : supplier.phone;
+        document.getElementById('memoDate').innerText = selectedDate ? selectedDate : new Date().toLocaleDateString('bn-BD');
+        document.getElementById('memoID').innerText = "REQ-" + Date.now().toString().slice(-6);
+        document.getElementById('genTime').innerText = new Date().toLocaleString('bn-BD');
+
+        let finalItems = {}; 
+
+        allOrders.forEach(order => {
+            const orderDateObj = new Date(order.id);
+            const orderDateStr = orderDateObj.toISOString().split('T')[0];
+            const isDateMatched = selectedDate === "" || orderDateStr === selectedDate;
+
+            if(isDateMatched) {
+                order.items.forEach(item => {
+                    const pData = allProducts.find(p => p.name === item.name);
+                    // সাপ্লায়ারের ক্যাটাগরি অনুযায়ী মাল ফিল্টার করা
+                    if(pData && pData.category === supplier.cat) {
+                        if(!finalItems[item.name]) {
+                            finalItems[item.name] = { qty: 0, img: pData.image };
+                        }
+                        finalItems[item.name].qty += item.qty;
+                    }
+                });
+            }
+        });
+
+        const listTbody = document.getElementById('itemList');
+        listTbody.innerHTML = '';
+        let count = 0;
+
+        for(let name in finalItems) {
+            count++;
+            listTbody.innerHTML += `
+                <tr>
+                    <td><img src="${finalItems[name].img || 'https://via.placeholder.com/80'}" class="item-img"></td>
+                    <td class="item-name">${name}</td>
+                    <td class="item-qty">${finalItems[name].qty} টি</td>
+                </tr>`;
+        }
+
+        if(count > 0) {
+            document.getElementById('memoArea').style.display = 'block';
+            document.getElementById('actionPanel').style.display = 'grid';
+        } else {
+            document.getElementById('memoArea').style.display = 'none';
+            document.getElementById('actionPanel').style.display = 'none';
+            if(selectedDate !== "") alert("এই তারিখে এই সাপ্লায়ারের ক্যাটাগরির কোনো অর্ডার পাওয়া যায়নি!");
+        }
+    }
+
+    function sendToSupplier() {
+        const supId = document.getElementById('supSelect').value;
+        const supplier = allSuppliers.find(s => s.id == supId);
+        let msg = `*অর্ডার রিকুইজিশন - ${supplier.name}*\n--------------------------\n`;
+        document.querySelectorAll('#itemList tr').forEach(row => {
+            const name = row.querySelector('.item-name').innerText;
+            const qty = row.querySelector('.item-qty').innerText;
+            msg += `• ${name}: *${qty}*\n`;
+        });
+        msg += `\nছবিসহ রিকুইজিশন মেমো জেনারেট করা হয়েছে। ধন্যবাদ!`;
+        
+        const primaryPhone = Array.isArray(supplier.phone) ? supplier.phone[0] : supplier.phone;
+        let waNum = primaryPhone.replace(/\D/g, '');
+        if(!waNum.startsWith('88')) waNum = '88' + waNum;
+        
+        window.open(`https://wa.me/${waNum}?text=${encodeURIComponent(msg)}`, '_blank');
+    }
+</script>
+</body>
+</html>

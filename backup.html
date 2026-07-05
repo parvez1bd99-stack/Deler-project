@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ডাটা সুরক্ষা কেন্দ্র - V15</title>
+    <style>
+        :root { --primary: #007bff; --success: #28a745; --danger: #dc3545; --warning: #ffc107; --bg: #121212; }
+        body { font-family: 'Segoe UI', sans-serif; background-color: var(--bg); color: white; padding: 15px; margin: 0; }
+        .container { max-width: 600px; margin: auto; }
+        .card { background: #1e1e1e; padding: 20px; border-radius: 15px; border: 1px solid #333; margin-bottom: 20px; }
+        h2 { text-align: center; color: var(--warning); margin-top: 0; }
+        
+        /* স্ট্যাটাস সেকশন */
+        #dbStatus { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+        .stat-box { background: #2d2d2d; padding: 12px; border-radius: 10px; text-align: center; border: 1px solid #444; }
+        .stat-box span { display: block; font-size: 18px; font-weight: bold; color: var(--primary); }
+        .stat-box label { font-size: 11px; color: #aaa; }
+
+        .btn { width: 100%; padding: 15px; border: none; border-radius: 10px; font-weight: bold; font-size: 16px; cursor: pointer; margin-bottom: 12px; color: white; display: flex; align-items: center; justify-content: center; gap: 10px; }
+        .btn-download { background: var(--success); }
+        .btn-restore { background: var(--primary); }
+        .btn-reset { background: var(--danger); margin-top: 20px; }
+        
+        input[type="file"] { display: none; }
+        .info-text { font-size: 12px; color: #888; text-align: center; line-height: 1.5; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="card">
+        <h2>🛡️ মাস্টার সুরক্ষা কেন্দ্র</h2>
+        <p class="info-text">এই সিস্টেমটি আপনার ডাটাবেসের সকল তথ্য (প্রোডাক্ট, কাস্টমার, অর্ডার, খরচ) ব্যাকআপ নিবে এবং পুনরায় ফিরিয়ে আনবে।</p>
+        
+        <!-- ডাইনামিক স্ট্যাটাস লোড হবে এখানে -->
+        <div id="dbStatus"></div>
+
+        <hr style="border: 0.5px solid #333; margin-bottom: 20px;">
+
+        <button class="btn btn-download" onclick="exportDatabase()">
+            📥 সম্পূর্ণ ব্যাকআপ ফাইল ডাউনলোড করুন
+        </button>
+
+        <label for="importFile" class="btn btn-restore">
+            📤 ব্যাকআপ ফাইল থেকে রিস্টোর করুন
+        </label>
+        <input type="file" id="importFile" accept=".json" onchange="importDatabase(event)">
+    </div>
+
+    <div class="card" style="border-color: #500;">
+        <h3 style="color:var(--danger); margin-top:0;">⚠️ মাস্টার রিসেট</h3>
+        <p style="font-size:11px; color:#888;">এটি ব্যবহার করলে সব ডাটা চিরতরে মুছে যাবে। সাবধানে ব্যবহার করুন।</p>
+        <button class="btn btn-reset" onclick="masterReset()">
+            সব ডাটা চিরতরে মুছে ফেলুন
+        </button>
+    </div>
+</div>
+
+<!-- মাস্টার কনফিগারেশন ফাইল লিঙ্ক -->
+<script src="config.js"></script>
+
+<script>
+    let db;
+
+    // config.js এর মাধ্যমে ডাটাবেস ওপেন করা
+    openDB(function(database) {
+        db = database;
+        loadDbStats();
+    });
+
+    // ১. ডাটাবেসে কতগুলো করে ডাটা আছে তা চেক করা
+    function loadDbStats() {
+        const statusDiv = document.getElementById('dbStatus');
+        statusDiv.innerHTML = "";
+        
+        const storeNames = Array.from(db.objectStoreNames);
+        
+        storeNames.forEach(storeName => {
+            const tx = db.transaction(storeName, "readonly");
+            const store = tx.objectStore(storeName);
+            store.count().onsuccess = e => {
+                statusDiv.innerHTML += `
+                    <div class="stat-box">
+                        <span>${e.target.result}</span>
+                        <label>${storeName.toUpperCase()}</label>
+                    </div>`;
+            };
+        });
+    }
+
+    // ২. এক্সপোর্ট: সব টেবিল থেকে ডাটা নিয়ে JSON ফাইল তৈরি করা
+    async function exportDatabase() {
+        const allData = {};
+        const storeNames = Array.from(db.objectStoreNames);
+
+        for (const storeName of storeNames) {
+            const tx = db.transaction(storeName, "readonly");
+            const store = tx.objectStore(storeName);
+            allData[storeName] = await new Promise(resolve => {
+                store.getAll().onsuccess = e => resolve(e.target.result);
+            });
+        }
+
+        const blob = new Blob([JSON.stringify(allData)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const timestamp = new Date().toLocaleDateString('bn-BD').replace(/\//g, '-');
+        
+        a.href = url;
+        a.download = `ShopDB_Backup_${timestamp}.json`;
+        a.click();
+        alert("আপনার সব ডাটা সফলভাবে ব্যাকআপ ফাইল হিসেবে ডাউনলোড হয়েছে। ফাইলটি নিরাপদ জায়গায় রাখুন।");
+    }
+
+    // ৩. ইমপোর্ট: JSON ফাইল থেকে ডাটাবেসে তথ্য ফিরিয়ে আনা
+    function importDatabase(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = async e => {
+            try {
+                const importedData = JSON.parse(e.target.result);
+                if (confirm("এই ফাইলটি লোড করলে বর্তমান ডাটার সাথে আগের ডাটা যুক্ত হবে। আপনি কি নিশ্চিত?")) {
+                    
+                    const storeNames = Array.from(db.objectStoreNames);
+                    
+                    for (const storeName in importedData) {
+                        if (storeNames.includes(storeName)) {
+                            const tx = db.transaction(storeName, "readwrite");
+                            const store = tx.objectStore(storeName);
+                            importedData[storeName].forEach(item => store.put(item));
+                        }
+                    }
+                    alert("ডাটা সফলভাবে রিস্টোর করা হয়েছে!");
+                    location.reload();
+                }
+            } catch (err) {
+                alert("ভুল ফাইল ফরম্যাট! দয়া করে সঠিক JSON ব্যাকআপ ফাইল দিন।");
+            }
+        };
+        reader.readAsText(file);
+    }
+
+    // ৪. মাস্টার রিসেট
+    function masterReset() {
+        if (confirm("আপনি কি নিশ্চিত? এটি আপনার সব কাস্টমার, প্রোডাক্ট এবং অর্ডার চিরতরে মুছে দিবে!")) {
+            if (confirm("শেষবারের মতো বলছি, ব্যাকআপ না নিয়ে থাকলে সব হারিয়ে যাবে। মুছে ফেলবো?")) {
+                const deleteReq = indexedDB.deleteDatabase(DB_NAME); // DB_NAME config.js থেকে আসছে
+                deleteReq.onsuccess = () => {
+                    alert("সব ডাটা মুছে ফেলা হয়েছে।");
+                    window.location.href = "index.html";
+                };
+                deleteReq.onblocked = () => {
+                    alert("রিসেট আটকে গেছে! দয়া করে ব্রাউজারের অন্য সব ট্যাব বন্ধ করে আবার চেষ্টা করুন।");
+                };
+            }
+        }
+    }
+</script>
+</body>
+</html>

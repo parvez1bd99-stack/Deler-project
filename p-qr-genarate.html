@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>গোপন QR জেনারেটর - V17 (Search Enabled)</title>
+    
+    <!-- QR Code Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    
+    <style>
+        :root { --primary: #1a73e8; --bg: #f8f9fa; }
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background: var(--bg); margin: 0; padding: 20px; }
+        
+        .no-print { 
+            max-width: 800px; margin: auto; background: white; padding: 20px; 
+            border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); margin-bottom: 30px; 
+            position: relative;
+        }
+        h2 { margin-top: 0; color: var(--primary); font-size: 20px; }
+        
+        /* সার্চ বক্স ডিজাইন */
+        .search-container { position: relative; flex-grow: 1; }
+        input[type="text"], input[type="number"] { padding: 12px; border-radius: 8px; border: 2px solid #ddd; font-size: 14px; outline: none; width: 100%; box-sizing: border-box; }
+        input[type="text"]:focus { border-color: var(--primary); }
+        
+        .search-results { 
+            position: absolute; top: 50px; left: 0; width: 100%; 
+            background: white; border: 1px solid #ddd; border-radius: 8px; 
+            z-index: 1000; max-height: 200px; overflow-y: auto; display: none;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        .res-item { padding: 10px; cursor: pointer; border-bottom: 1px solid #eee; font-size: 14px; }
+        .res-item:hover { background: #e3f2fd; color: var(--primary); }
+
+        .controls { display: flex; gap: 10px; align-items: center; margin-top: 15px; }
+        .btn { padding: 12px 25px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; color: white; transition: 0.3s; }
+        .btn-gen { background: var(--primary); }
+        .btn-print { background: #34a853; }
+
+        /* A4 প্রিন্ট লেআউট (১০x১০ গ্রিড) */
+        .print-area { 
+            width: 190mm; margin: auto; display: grid; 
+            grid-template-columns: repeat(10, 1fr); 
+            gap: 1.5mm; padding: 5mm; background: white;
+        }
+
+        .qr-sticker { 
+            width: 17mm; height: 17mm; display: flex; 
+            align-items: center; justify-content: center; 
+            border: 0.1px solid #f0f0f0; box-sizing: border-box; overflow: hidden;
+        }
+        .qr-sticker canvas, .qr-sticker img { width: 15.5mm !important; height: 15.5mm !important; }
+
+        @media print {
+            .no-print { display: none !important; }
+            body { background: white; padding: 0; margin: 0; }
+            .print-area { margin: 0; padding: 0; width: 210mm; gap: 1mm; }
+            .qr-sticker { border: 0.1px solid #ddd; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="no-print">
+    <h2>🔒 গোপন QR স্টিকার জেনারেটর</h2>
+    
+    <!-- পণ্য সার্চ করার জায়গা -->
+    <div class="search-container">
+        <input type="text" id="pSearch" placeholder="পণ্যের নাম লিখে খুঁজুন..." onkeyup="searchProducts()">
+        <div id="searchResults" class="search-results"></div>
+    </div>
+
+    <div class="controls">
+        <div style="flex-grow: 1;">
+            <label style="font-size: 12px; color: #888;">নির্বাচিত পণ্য:</label>
+            <div id="selectedProdName" style="font-weight: bold; color: var(--primary);">এখনো সিলেক্ট করা হয়নি</div>
+        </div>
+        <input type="number" id="sCount" value="100" style="width: 100px;" title="স্টিকার সংখ্যা">
+        <button class="btn btn-gen" onclick="generateBatch()">তৈরি করুন</button>
+        <button class="btn btn-print" onclick="window.print()">🖨️ প্রিন্ট দিন</button>
+    </div>
+    
+    <div id="status" style="margin-top: 10px; font-size: 13px;"></div>
+</div>
+
+<div id="printArea" class="print-area">
+    <!-- QR তৈরি হবে এখানে -->
+</div>
+
+<script src="config.js"></script>
+<script>
+    let db, allProducts = [], selectedPId = null;
+
+    // ডাটাবেস থেকে পণ্য লোড
+    openDB(function(database) {
+        db = database;
+        db.transaction("p_products", "readonly").objectStore("p_products").getAll().onsuccess = e => {
+            allProducts = e.target.result;
+        };
+    });
+
+    // পণ্য সার্চ ফাংশন
+    function searchProducts() {
+        const term = document.getElementById('pSearch').value.toLowerCase();
+        const resDiv = document.getElementById('searchResults');
+        
+        if(!term) { resDiv.style.display = 'none'; return; }
+
+        const matches = allProducts.filter(p => p.name.toLowerCase().includes(term));
+        
+        resDiv.innerHTML = '';
+        if(matches.length > 0) {
+            matches.forEach(p => {
+                const item = document.createElement('div');
+                item.className = 'res-item';
+                item.innerText = p.name;
+                item.onclick = () => selectProduct(p);
+                resDiv.appendChild(item);
+            });
+            resDiv.style.display = 'block';
+        } else {
+            resDiv.innerHTML = '<div style="padding:10px; color:#999;">পাওয়া যায়নি</div>';
+            resDiv.style.display = 'block';
+        }
+    }
+
+    // পণ্য সিলেক্ট করা
+    function selectProduct(p) {
+        selectedPId = p.id;
+        document.getElementById('selectedProdName').innerText = p.name;
+        document.getElementById('pSearch').value = p.name;
+        document.getElementById('searchResults').style.display = 'none';
+    }
+
+    // ব্যাচ কিউআর জেনারেট
+    function generateBatch() {
+        const count = parseInt(document.getElementById('sCount').value);
+        const container = document.getElementById('printArea');
+        const status = document.getElementById('status');
+
+        if(!selectedPId) return alert("দয়া করে সার্চ করে একটি পণ্য সিলেক্ট করুন!");
+        
+        container.innerHTML = ""; 
+        status.innerText = "লোডিং...";
+        status.style.color = "orange";
+
+        const secureString = btoa(`PM-SECURE-${selectedPId}`);
+
+        setTimeout(() => {
+            for(let i=0; i < count; i++) {
+                const stickerDiv = document.createElement('div');
+                stickerDiv.className = 'qr-sticker';
+                container.appendChild(stickerDiv);
+
+                new QRCode(stickerDiv, {
+                    text: secureString,
+                    width: 100,
+                    height: 100,
+                    correctLevel : QRCode.CorrectLevel.L
+                });
+            }
+            status.innerText = `✅ সফল! ${count}টি স্টিকার তৈরি হয়েছে।`;
+            status.style.color = "green";
+        }, 100);
+    }
+</script>
+
+</body>
+</html>

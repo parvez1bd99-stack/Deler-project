@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>স্মার্ট পার্টনারশিপ অডিট প্যানেল - V15</title>
+    <style>
+        :root { --primary: #007bff; --success: #28a745; --bg: #121212; --card: #1e1e1e; --accent: #ffc107; }
+        body { font-family: 'Segoe UI', sans-serif; background-color: var(--bg); color: white; padding: 10px; margin: 0; padding-bottom: 50px; }
+        .container { max-width: 600px; margin: auto; }
+        
+        /* সার্চ এরিয়া */
+        .search-container { position: relative; margin-bottom: 20px; }
+        .search-input { width: 100%; padding: 15px; border: 2px solid #333; border-radius: 12px; background: var(--card); color: white; font-size: 16px; outline: none; box-sizing: border-box; }
+        .search-results { position: absolute; top: 60px; left: 0; width: 100%; background: #2d2d2d; border-radius: 10px; border: 1px solid #444; z-index: 1000; max-height: 250px; overflow-y: auto; display: none; }
+        .res-item { padding: 12px; border-bottom: 1px solid #333; cursor: pointer; display: flex; align-items: center; gap: 10px; }
+        .res-item img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
+
+        /* প্রোফাইল কার্ড */
+        #profileHeader { background: var(--card); padding: 15px; border-radius: 15px; border: 1px solid #333; display: none; align-items: center; gap: 15px; margin-bottom: 15px; border-left: 5px solid var(--accent); }
+        #profileHeader img { width: 70px; height: 70px; border-radius: 50%; border: 2px solid var(--accent); object-fit: cover; }
+        #profileHeader div h3 { margin: 0; color: var(--accent); font-size: 18px; }
+        #profileHeader div p { margin: 2px 0; font-size: 12px; color: #aaa; }
+
+        #auditArea { display: none; }
+        select, input[type="number"] { width: 100%; padding: 12px; margin-bottom: 10px; border: 1px solid #444; border-radius: 8px; background: #2d2d2d; color: white; outline: none; box-sizing: border-box; }
+        
+        .audit-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+        .audit-table th, .audit-table td { text-align: left; padding: 10px 5px; border-bottom: 1px solid #333; }
+        .qty-input { width: 55px; padding: 6px; background: #000; color: var(--accent); border: 1px solid var(--accent); text-align: center; font-weight: bold; border-radius: 5px; }
+        
+        .summary { background: #1a2634; padding: 15px; border-radius: 12px; margin-top: 20px; border-left: 5px solid var(--success); }
+        .btn { width: 100%; padding: 15px; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; margin-top: 10px; color: white; font-size: 15px; }
+        
+        .btn-save { background: var(--success); }
+        .btn-wa { background: #075E54; }
+        .btn-print { background: #555; }
+
+        @media print {
+            .no-print { display: none !important; }
+            body { background: white; color: black; padding: 0; }
+            .qty-input { border: none !important; color: black !important; background: transparent !important; }
+            #profileHeader { border: 1px solid #ccc; color: black; }
+            .summary { background: #eee; color: black; border: 1px solid #ccc; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h3 style="text-align:center; color:var(--primary);" class="no-print">📊 স্মার্ট অডিট ও ইনভেন্টরি</h3>
+
+    <!-- পার্টনার সার্চ -->
+    <div class="search-container no-print">
+        <input type="text" id="custSearch" class="search-input" placeholder="পার্টনারের নাম বা মোবাইল লিখুন..." onkeyup="searchPartner()">
+        <div id="results" class="search-results"></div>
+    </div>
+
+    <!-- অডিট রিপোর্ট এরিয়া -->
+    <div id="printSection">
+        <div id="profileHeader">
+            <img id="pPhoto" src="">
+            <div>
+                <h3 id="pName">দোকানের নাম</h3>
+                <p id="pPhone">📱 ফোন: </p>
+                <p id="pAddr">📍 ঠিকানা: </p>
+            </div>
+        </div>
+
+        <div id="auditArea">
+            <div id="prodAddArea" style="background:#252525; padding:12px; border-radius:10px; margin-bottom:15px; border: 1px solid #333;" class="no-print">
+                <select id="prodSelect"><option value="">মাল বাছাই করুন...</option></select>
+                <div style="display:flex; gap:10px;">
+                    <input type="number" id="qtyAdd" placeholder="পরিমাণ">
+                    <button class="btn" style="background:var(--primary); margin-top:0; padding:0 20px;" onclick="addStock()">যোগ</button>
+                </div>
+            </div>
+
+            <table class="audit-table">
+                <thead>
+                    <tr>
+                        <th>পণ্য</th>
+                        <th>আগের</th>
+                        <th>হাতে আছে</th>
+                        <th>বিক্রি</th>
+                        <th>পাওনা</th>
+                    </tr>
+                </thead>
+                <tbody id="auditBody"></tbody>
+            </table>
+
+            <div class="summary">
+                <div style="display:flex; justify-content:space-between; color:var(--success); font-size:18px;">
+                    <span>আজকের মোট আদায়:</span> <b id="sumTotal">০</b> ৳
+                </div>
+            </div>
+            
+            <button class="btn btn-save no-print" onclick="saveAudit()">✅ হিসাব ও স্টক আপডেট করুন</button>
+            <button class="btn btn-wa no-print" onclick="sendWA()">📲 WhatsApp সরাসরি রিপোর্ট পাঠান</button>
+            <button class="btn btn-print no-print" onclick="window.print()">🖨️ প্রিন্ট রিসিট বের করুন</button>
+        </div>
+    </div>
+</div>
+
+<!-- মাস্টার কনফিগারেশন ফাইল লিঙ্ক -->
+<script src="config.js"></script>
+
+<script>
+    let db, allPartners = [], allProducts = [], currentStock = [], activePartner = null;
+
+    // config.js এর মাধ্যমে ডাটাবেস ওপেন করা
+    openDB(function(database) {
+        db = database;
+        loadBasicData();
+    });
+
+    function loadBasicData() {
+        const tx = db.transaction(["p_customers", "p_products"], "readonly");
+        tx.objectStore("p_customers").getAll().onsuccess = e => { allPartners = e.target.result; };
+        tx.objectStore("p_products").getAll().onsuccess = e => {
+            allProducts = e.target.result;
+            const select = document.getElementById('prodSelect');
+            select.innerHTML = '<option value="">মাল বাছাই করুন...</option>';
+            allProducts.forEach(p => select.innerHTML += `<option value="${p.id}">${p.name}</option>`);
+        };
+    }
+
+    function searchPartner() {
+        const term = document.getElementById('custSearch').value.toLowerCase();
+        const resDiv = document.getElementById('results');
+        if(!term) { resDiv.style.display='none'; return; }
+        
+        const matches = allPartners.filter(p => p.name.toLowerCase().includes(term) || p.phone.includes(term));
+        resDiv.innerHTML = '';
+        matches.forEach(p => {
+            const d = document.createElement('div');
+            d.className = 'res-item';
+            d.innerHTML = `<img src="${p.photo || ''}"> <div><b>${p.name}</b><br><small>${p.phone}</small></div>`;
+            d.onclick = () => selectPartner(p);
+            resDiv.appendChild(d);
+        });
+        resDiv.style.display = matches.length ? 'block' : 'none';
+    }
+
+    function selectPartner(partner) {
+        activePartner = partner;
+        document.getElementById('custSearch').value = partner.name;
+        document.getElementById('results').style.display = 'none';
+        document.getElementById('pPhoto').src = partner.photo || '';
+        document.getElementById('pName').innerText = partner.name;
+        document.getElementById('pPhone').innerText = "📱 ফোন: " + partner.phone;
+        document.getElementById('pAddr').innerText = "📍 ঠিকানা: " + (partner.address || 'নেই');
+        document.getElementById('profileHeader').style.display = 'flex';
+        document.getElementById('auditArea').style.display = 'block';
+        refreshInventory();
+    }
+
+    function refreshInventory() {
+        const tx = db.transaction("p_inventory", "readonly");
+        tx.objectStore("p_inventory").getAll().onsuccess = e => {
+            currentStock = e.target.result.filter(x => x.shopName === activePartner.name && x.qty > 0);
+            renderAuditTable();
+        };
+    }
+
+    function addStock() {
+        const pId = parseInt(document.getElementById('prodSelect').value);
+        const qty = parseInt(document.getElementById('qtyAdd').value);
+        if(!pId || !qty) return alert("পণ্য এবং পরিমাণ সঠিকভাবে দিন!");
+        
+        const p = allProducts.find(x => x.id === pId);
+        const tx = db.transaction("p_inventory", "readwrite");
+        const store = tx.objectStore("p_inventory");
+        
+        store.getAll().onsuccess = e => {
+            let existing = e.target.result.find(x => x.shopName === activePartner.name && x.pId === pId);
+            if(existing) { 
+                existing.qty += qty; 
+                store.put(existing); 
+            } else { 
+                store.add({ 
+                    id: Date.now(), 
+                    shopName: activePartner.name, 
+                    pId, 
+                    pName: p.name, 
+                    qty, 
+                    wholesale: p.wholesale, 
+                    retail: p.retail 
+                }); 
+            }
+            document.getElementById('qtyAdd').value = '';
+            tx.oncomplete = () => refreshInventory();
+        };
+    }
+
+    function renderAuditTable() {
+        const tbody = document.getElementById('auditBody');
+        tbody.innerHTML = '';
+        currentStock.forEach((item, i) => {
+            tbody.innerHTML += `<tr>
+                <td>${item.pName}</td>
+                <td>${item.qty}</td>
+                <td><input type="number" class="qty-input" value="${item.qty}" oninput="calculateNow()"></td>
+                <td class="sold-v">0</td>
+                <td class="due-v">0 ৳</td>
+            </tr>`;
+        });
+        calculateNow();
+    }
+
+    function calculateNow() {
+        let total = 0;
+        const rows = document.querySelectorAll('#auditBody tr');
+        rows.forEach((row, i) => {
+            const item = currentStock[i];
+            const inHand = parseInt(row.querySelector('.qty-input').value) || 0;
+            const sold = Math.max(0, item.qty - inHand);
+            
+            // লাভ = (খুচরা - পাইকারি) * বিক্রি
+            const totalProfit = (item.retail - item.wholesale) * sold;
+            // পাওনা = (বিক্রিত মাল * পাইকারি রেট) + (লাভ / ২)
+            const due = Math.round((sold * item.wholesale) + (totalProfit / 2));
+            
+            row.querySelector('.sold-v').innerText = sold;
+            row.querySelector('.due-v').innerText = due + " ৳";
+            total += due;
+        });
+        document.getElementById('sumTotal').innerText = total;
+    }
+
+    async function saveAudit() {
+        if(!confirm("আপনি কি আজকের বিক্রির টাকা বুঝে পেয়েছেন? স্টক আপডেট করা হবে।")) return;
+        
+        const tx = db.transaction("p_inventory", "readwrite");
+        const store = tx.objectStore("p_inventory");
+        const rows = document.querySelectorAll('#auditBody tr');
+        
+        for(let i=0; i<rows.length; i++) {
+            let item = currentStock[i];
+            const inHand = parseInt(rows[i].querySelector('.qty-input').value) || 0;
+            item.qty = inHand;
+            await store.put(item);
+        }
+        
+        tx.oncomplete = () => {
+            alert("হিসাব সম্পন্ন এবং স্টক আপডেট হয়েছে!");
+            refreshInventory();
+        };
+    }
+
+    function sendWA() {
+        const now = new Date();
+        const rows = document.querySelectorAll('#auditBody tr');
+        let stockList = "";
+        let totalItems = 0;
+
+        rows.forEach(row => {
+            const name = row.cells[0].innerText;
+            const current = row.querySelector('.qty-input').value;
+            if(parseInt(current) > 0) {
+                stockList += `• ${name}: *${current} পিস*\n`;
+                totalItems += parseInt(current);
+            }
+        });
+
+        let msg = `✅ *অডিট রিপোর্ট: ${activePartner.name}*\n`;
+        msg += `📅 ${now.toLocaleDateString('bn-BD')} | ⏰ ${now.toLocaleTimeString('bn-BD')}\n`;
+        msg += `━━━━━━━━━━━━━━━━━━\n`;
+        msg += `📦 *অবশিষ্ট স্টক (দোকানে আছে):*\n\n`;
+        msg += stockList;
+        msg += `━━━━━━━━━━━━━━━━━━\n`;
+        msg += `📊 অবশিষ্ট স্টক: *${totalItems} পিস*\n`;
+        msg += `💰 আজকের নগদ আদায়: *${document.getElementById('sumTotal').innerText} ৳*\n\n`;
+        msg += `_বি:দ্র: পরবর্তী অডিটে এই স্টক অনুযায়ী হিসাব হবে।_`;
+
+        let phone = activePartner.phone.replace(/\D/g, '');
+        if (phone.length === 11 && phone.startsWith('0')) phone = '88' + phone;
+
+        window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
+    }
+</script>
+</body>
+</html>

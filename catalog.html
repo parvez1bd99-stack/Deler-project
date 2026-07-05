@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>পণ্যের তালিকা - আপন গ্রুপ</title>
+    <style>
+        :root { --primary: #000; --bg: #fff; }
+        body { font-family: 'Segoe UI', 'AdorshoLipi', Arial, sans-serif; background: #f0f0f0; margin: 0; padding: 20px; color: #000; }
+        
+        /* A4 প্রিন্ট সেটিংস */
+        .catalog-container { 
+            width: 210mm; 
+            min-height: 297mm; 
+            padding: 15mm; 
+            margin: auto; 
+            background: white; 
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            box-sizing: border-box;
+        }
+
+        .header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 20px; }
+        .header h1 { margin: 0; font-size: 30px; text-transform: uppercase; }
+        .header p { margin: 5px 0; font-size: 16px; font-weight: bold; color: #333; }
+
+        .cat-section { margin-bottom: 25px; page-break-inside: avoid; }
+        .cat-title { 
+            background: #f2f2f2; 
+            color: #000;
+            padding: 5px 12px; 
+            font-size: 16px; 
+            font-weight: bold; 
+            margin-bottom: 10px;
+            border-left: 5px solid #000;
+            display: block;
+        }
+
+        /* ৩ কলামের গ্রিড লেআউট */
+        .product-grid { 
+            display: grid; 
+            grid-template-columns: repeat(3, 1fr); 
+            gap: 8px 20px; 
+            padding-left: 10px;
+        }
+
+        .product-item { 
+            font-size: 15px; 
+            border-bottom: 1px dotted #ccc; 
+            padding: 4px 0;
+            display: flex;
+            align-items: center;
+        }
+        
+        /* নামের আগে ছোট ডট বা বুলেট */
+        .product-item::before {
+            content: "•";
+            margin-right: 8px;
+            color: #888;
+            font-weight: bold;
+        }
+
+        /* প্রিন্টে যা যা দেখাবে না */
+        .no-print { text-align: center; margin-bottom: 20px; }
+        .btn-print { 
+            background: #000; 
+            color: white; 
+            padding: 12px 40px; 
+            border: none; 
+            border-radius: 5px; 
+            font-size: 16px; 
+            font-weight: bold; 
+            cursor: pointer; 
+        }
+
+        @media print {
+            body { background: white; padding: 0; }
+            .no-print { display: none; }
+            .catalog-container { width: 100%; box-shadow: none; margin: 0; padding: 10mm; }
+            .product-item { font-size: 13px; }
+            @page { size: A4; margin: 0; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="no-print">
+    <button class="btn-print" onclick="window.print()">🖨️ ক্যাটালগ প্রিন্ট করুন</button>
+    <p style="color: #666; font-size: 13px; margin-top: 10px;">টিপস: এই তালিকায় শুধুমাত্র 'স্টক আছে' এমন মালগুলোই দেখা যাবে।</p>
+</div>
+
+<div class="catalog-container" id="catalogContent">
+    <div class="header">
+        <h1>আপন গ্রুপ</h1>
+        <p> সকল পণ্যের তালিকা</p>
+        <span id="printDate" style="font-size: 11px; color: #666;"></span>
+    </div>
+
+    <div id="catalogArea">
+        <p style="text-align:center; color:#999; margin-top: 50px;">প্রোডাক্ট লিস্ট তৈরি হচ্ছে, দয়া করে অপেক্ষা করুন...</p>
+    </div>
+
+    <div style="margin-top: 40px; text-align: center; border-top: 1px solid #eee; padding-top: 10px; opacity: 0.4;">
+        <p style="font-size: 9px;">© আপন গ্রুপ - ডিজিটাল ক্যাটালগ সিস্টেম</p>
+    </div>
+</div>
+
+<script src="config.js"></script>
+<script>
+    let db;
+
+    openDB(function(database) {
+        db = database;
+        document.getElementById('printDate').innerText = "তালিকা আপডেটের তারিখ: " + new Date().toLocaleDateString('bn-BD');
+        generateCatalog();
+    });
+
+    function generateCatalog() {
+        const tx = db.transaction("products", "readonly");
+        const store = tx.objectStore("products");
+
+        store.getAll().onsuccess = e => {
+            const products = e.target.result;
+            
+            // শুধু 'Active' মালগুলো নিবে
+            let activeProducts = products.filter(p => p.status !== "inactive");
+
+            if(activeProducts.length === 0) {
+                document.getElementById('catalogArea').innerHTML = "<p style='text-align:center;'>বর্তমানে কোনো মাল স্টকে নেই!</p>";
+                return;
+            }
+
+            // ক্যাটাগরি অনুযায়ী গ্রুপিং
+            let grouped = {};
+            activeProducts.forEach(p => {
+                let cat = "অন্যান্য আইটেম";
+                if(Array.isArray(p.category) && p.category.length > 0) cat = p.category[0];
+                else if(p.category) cat = p.category;
+
+                if(!grouped[cat]) grouped[cat] = [];
+                grouped[cat].push(p);
+            });
+
+            // HTML জেনারেট করা
+            let html = "";
+            const sortedCats = Object.keys(grouped).sort();
+
+            sortedCats.forEach(cat => {
+                html += `
+                <div class="cat-section">
+                    <div class="cat-title">${cat} (${grouped[cat].length} টি)</div>
+                    <div class="product-grid">
+                `;
+
+                // মালের নাম অনুযায়ী সাজিয়ে ৩টি কলামে দেখানো
+                grouped[cat].sort((a, b) => a.name.localeCompare(b.name)).forEach(p => {
+                    html += `<div class="product-item">${p.name}</div>`;
+                });
+
+                html += `
+                    </div>
+                </div>
+                `;
+            });
+            document.getElementById('catalogArea').innerHTML = html;
+        };
+    }
+</script>
+
+</body>
+</html>

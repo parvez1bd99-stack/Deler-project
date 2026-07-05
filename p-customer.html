@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>পার্টনারশিপ কাস্টমার - V15</title>
+    <style>
+        :root { --primary: #007bff; --success: #28a745; --bg: #121212; --card: #1e1e1e; }
+        body { font-family: 'Segoe UI', sans-serif; background-color: var(--bg); color: white; padding: 15px; margin: 0; }
+        .container { max-width: 600px; margin: auto; }
+        
+        .card { background: var(--card); padding: 20px; border-radius: 15px; border: 1px solid #333; margin-bottom: 20px; }
+        h2 { text-align: center; color: #ffc107; margin-top: 0; }
+
+        #photoPreview { width: 120px; height: 120px; border-radius: 50%; border: 3px solid #ffc107; margin: 10px auto; overflow: hidden; background: #2d2d2d; display: flex; align-items: center; justify-content: center; }
+        #photoPreview img { width: 100%; height: 100%; object-fit: cover; }
+
+        input { width: 100%; padding: 12px; margin-bottom: 12px; border: 1px solid #444; border-radius: 8px; background: #2d2d2d; color: white; box-sizing: border-box; outline: none; }
+        
+        .btn-save { width: 100%; padding: 15px; background: var(--success); color: white; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; font-size: 16px; }
+
+        .customer-card { background: var(--card); padding: 15px; border-radius: 15px; margin-top: 15px; border: 1px solid #444; display: flex; align-items: center; gap: 15px; position: relative; }
+        .customer-card img { width: 70px; height: 70px; border-radius: 50%; object-fit: cover; border: 2px solid var(--primary); }
+        .info { flex-grow: 1; }
+        .info b { font-size: 18px; color: #fff; display: block; }
+        .info p { margin: 2px 0; font-size: 12px; color: #aaa; }
+        .del-btn { position: absolute; right: 15px; top: 15px; color: #dc3545; cursor: pointer; font-size: 20px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="card">
+        <h2>🤝 নতুন পার্টনার সেভ</h2>
+        
+        <div id="photoPreview">
+            <span style="font-size: 40px;">👤</span>
+        </div>
+        <input type="file" id="p_cPhoto" accept="image/*" capture="camera" onchange="processCustomerPhoto()" style="border:none; font-size:12px; background:none;">
+
+        <input type="text" id="p_cName" placeholder="দোকানদারের নাম">
+        <input type="number" id="p_cPhone" placeholder="মোবাইল নাম্বার">
+        <input type="text" id="p_cNID" placeholder="NID কার্ড নাম্বার">
+        <input type="text" id="p_cAddress" placeholder="দোকানের ঠিকানা">
+        
+        <button class="btn-save" onclick="savePCustomer()">সব তথ্য সেভ করুন</button>
+    </div>
+
+    <div id="pCustomerList">
+        <!-- কাস্টমার লিস্ট এখানে আসবে -->
+    </div>
+</div>
+
+<!-- মাস্টার কনফিগারেশন ফাইল লিঙ্ক -->
+<script src="config.js"></script>
+
+<script>
+    let db, capturedPhoto = "";
+
+    // config.js এর মাধ্যমে ডাটাবেস ওপেন করা
+    openDB(function(database) {
+        db = database;
+        displayPShops();
+    });
+
+    // ছবি প্রসেস এবং ছোট করা (DB সাইজ ঠিক রাখার জন্য)
+    function processCustomerPhoto() {
+        const file = document.getElementById('p_cPhoto').files[0];
+        if(!file) return;
+        const reader = new FileReader();
+        reader.readAsDataURL(file);
+        reader.onload = e => {
+            const img = new Image();
+            img.src = e.target.result;
+            img.onload = () => {
+                const canvas = document.createElement('canvas');
+                const MAX_SIZE = 300; 
+                canvas.width = MAX_SIZE;
+                canvas.height = img.height * (MAX_SIZE / img.width);
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                capturedPhoto = canvas.toDataURL('image/jpeg', 0.8);
+                document.getElementById('photoPreview').innerHTML = `<img src="${capturedPhoto}">`;
+            };
+        };
+    }
+
+    function savePCustomer() {
+        const name = document.getElementById('p_cName').value.trim();
+        const phone = document.getElementById('p_cPhone').value.trim();
+        const nid = document.getElementById('p_cNID').value.trim();
+        const address = document.getElementById('p_cAddress').value.trim();
+
+        if(!name || !phone || !capturedPhoto) return alert("ছবি, নাম এবং নাম্বার অবশ্যই লাগবে!");
+
+        const customer = { 
+            id: Date.now(), 
+            name, 
+            phone, 
+            nid, 
+            address, 
+            photo: capturedPhoto 
+        };
+
+        const tx = db.transaction("p_customers", "readwrite");
+        tx.objectStore("p_customers").add(customer).onsuccess = () => {
+            alert("পার্টনারশিপ কাস্টমার সফলভাবে সেভ হয়েছে!");
+            location.reload();
+        };
+    }
+
+    function displayPShops() {
+        const list = document.getElementById('pCustomerList');
+        list.innerHTML = '<h3>পার্টনারশিপ কাস্টমার তালিকা:</h3>';
+
+        const tx = db.transaction("p_customers", "readonly");
+        tx.objectStore("p_customers").getAll().onsuccess = e => {
+            const data = e.target.result;
+            if(data.length === 0) {
+                list.innerHTML += '<p style="text-align:center; color:#555;">কোনো কাস্টমার সেভ করা নেই।</p>';
+                return;
+            }
+            data.reverse().forEach(shop => {
+                list.innerHTML += `
+                <div class="customer-card">
+                    <img src="${shop.photo}">
+                    <div class="info">
+                        <b>${shop.name}</b>
+                        <p>📞 ${shop.phone}</p>
+                        <p>🪪 NID: ${shop.nid || 'নেই'}</p>
+                        <p>📍 ${shop.address || 'ঠিকানা নেই'}</p>
+                    </div>
+                    <div class="del-btn" onclick="deletePShop(${shop.id})">🗑️</div>
+                </div>`;
+            });
+        };
+    }
+
+    function deletePShop(id) {
+        if(!confirm("এই পার্টনারের সব তথ্য মুছে যাবে। আপনি কি নিশ্চিত?")) return;
+        const tx = db.transaction("p_customers", "readwrite");
+        tx.objectStore("p_customers").delete(id).onsuccess = () => {
+            displayPShops();
+        };
+    }
+</script>
+</body>
+</html>

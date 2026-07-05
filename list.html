@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>অর্ডার লিস্ট ও স্মার্ট ফিল্টার</title>
+    <style>
+        :root { --primary: #007bff; --success: #25D366; --danger: #dc3545; --bg: #121212; --card-bg: #1e1e1e; }
+        body { font-family: 'Segoe UI', sans-serif; background-color: var(--bg); color: white; padding: 15px; margin: 0; }
+        
+        /* ফিল্টার সেকশন */
+        .filter-box { background: var(--card-bg); padding: 15px; border-radius: 12px; border: 1px solid #333; margin-bottom: 15px; }
+        .filter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+        input[type="date"], input[type="text"] { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #444; background: #2d2d2d; color: white; box-sizing: border-box; outline: none; }
+        
+        .summary-bar { background: #1a2634; padding: 10px; border-radius: 8px; margin-bottom: 15px; border-left: 5px solid var(--primary); display: flex; justify-content: space-between; font-size: 14px; }
+
+        /* অর্ডার কার্ড */
+        .order-card { background: var(--card-bg); padding: 15px; border-radius: 12px; margin-bottom: 12px; border: 1px solid #333; display: flex; justify-content: space-between; align-items: center; cursor: pointer; border-left: 5px solid var(--primary); }
+        .order-info h4 { margin: 0; color: #fff; font-size: 16px; }
+        .order-info p { margin: 3px 0; font-size: 12px; color: #aaa; }
+        .order-total b { color: #28a745; font-size: 16px; }
+
+        /* মেমো মোডাল */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 1000; overflow-y: auto; }
+        .modal-content { background: #fff; color: #000; width: 95%; max-width: 450px; margin: 20px auto; padding: 20px; border-radius: 10px; position: relative; box-sizing: border-box; }
+        
+        .memo-header { text-align: center; border-bottom: 2px dashed #ccc; padding-bottom: 10px; margin-bottom: 15px; }
+        .memo-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        .memo-table th, .memo-table td { text-align: left; padding: 8px; border-bottom: 1px solid #eee; font-size: 14px; }
+        .memo-footer { margin-top: 15px; text-align: right; font-weight: bold; border-top: 2px solid #000; padding-top: 10px; font-size: 18px; }
+
+        .action-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
+        .btn { padding: 12px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; color: white; display: flex; align-items: center; justify-content: center; gap: 5px; }
+        .btn-wa { background: var(--success); }
+        .btn-print { background: #555; }
+        .btn-thermal { background: #000; border: 1px solid #444; }
+        .btn-del { background: var(--danger); grid-column: span 2; }
+        .btn-reset { background: #444; color: #ccc; grid-column: span 2; padding: 8px; font-size: 12px; }
+
+        @media print {
+            body { background: white; padding: 0; }
+            .modal { position: absolute; background: white; }
+            .modal-content { width: 100%; border: none; margin: 0; padding: 0; }
+            .action-btns, .close-btn, .filter-box, .summary-bar, h2 { display: none !important; }
+        }
+
+        body.thermal-mode @media print {
+            @page { size: 58mm auto; margin: 0; }
+            body { width: 58mm; padding: 0; margin: 0; background: white; color: black; }
+            .modal { position: static; background: white; display: block !important; }
+            .modal-content { width: 58mm; padding: 2mm; border: none; border-radius: 0; font-size: 11px; }
+            .memo-header h2 { font-size: 16px; }
+            .memo-header p { font-size: 10px; margin: 2px 0; }
+            .memo-table th, .memo-table td { font-size: 10px; padding: 3px 0; border-bottom: 1px dotted #000; }
+            .memo-footer { font-size: 14px; margin-top: 5px; border-top: 1px solid #000; }
+            .action-btns, .close-btn, .filter-box, .summary-bar, h2 { display: none !important; }
+        }
+    </style>
+</head>
+<body>
+
+<h2 style="text-align:center; color:var(--primary); margin-bottom:10px;">📦 অর্ডার রেকর্ডসমূহ</h2>
+
+<div class="filter-box">
+    <div class="filter-grid">
+        <div>
+            <label style="font-size: 12px; color: #888;">তারিখ দিয়ে খুঁজুন:</label>
+            <input type="date" id="dateFilter" onchange="renderOrders()">
+        </div>
+        <div>
+            <label style="font-size: 12px; color: #888;">দোকানদার খুঁজুন:</label>
+            <input type="text" id="searchOrders" placeholder="নাম লিখুন..." onkeyup="renderOrders()">
+        </div>
+        <button class="btn btn-reset" onclick="resetFilters()">সব ফিল্টার ক্লিয়ার করুন</button>
+    </div>
+</div>
+
+<div class="summary-bar">
+    <span>অর্ডার সংখ্যা: <b id="totalOrderCount">০</b></span>
+    <span>মোট টাকা: <b id="totalOrderAmount">০</b> ৳</span>
+</div>
+
+<div id="orderContainer"></div>
+
+<!-- মেমো পপ-আপ -->
+<div id="memoModal" class="modal">
+    <div class="modal-content" id="memoPrintArea">
+        <span class="close-btn" onclick="closeMemo()" style="position:absolute; right:10px; top:5px; font-size:25px; cursor:pointer; color:#999;">&times;</span>
+        <div id="memoBody"></div>
+        <div class="action-btns">
+            <button class="btn btn-wa" onclick="sendWhatsApp()">WhatsApp-এ পাঠান</button>
+            <button class="btn btn-print" onclick="window.print()">PDF / প্রিন্ট</button>
+            <button class="btn btn-thermal" onclick="thermalPrint()">Thermal (58mm)</button>
+            <button class="btn btn-del" onclick="deleteOrder()">অর্ডারটি মুছে ফেলুন</button>
+        </div>
+    </div>
+</div>
+
+<script src="config.js"></script>
+
+<script>
+    let db, orders = [], currentOrder = null;
+
+    openDB(function(database) {
+        db = database;
+        loadOrders();
+    });
+
+    async function loadOrders() {
+        const tx = db.transaction("orders", "readonly");
+        tx.objectStore("orders").getAll().onsuccess = e => {
+            orders = e.target.result;
+            renderOrders();
+        };
+    }
+
+    function resetFilters() {
+        document.getElementById('dateFilter').value = '';
+        document.getElementById('searchOrders').value = '';
+        renderOrders();
+    }
+
+    function renderOrders() {
+        const container = document.getElementById('orderContainer');
+        const searchTerm = document.getElementById('searchOrders').value.toLowerCase();
+        const filterDate = document.getElementById('dateFilter').value; 
+        
+        container.innerHTML = '';
+        let filteredCount = 0;
+        let filteredAmount = 0;
+
+        orders.slice().reverse().forEach(o => {
+            const orderDateObj = new Date(o.id);
+            const orderDateStr = orderDateObj.toISOString().split('T')[0]; 
+            
+            const matchesName = o.customer.toLowerCase().includes(searchTerm) || (o.phone && o.phone.includes(searchTerm));
+            const matchesDate = filterDate === '' || filterDate === orderDateStr;
+
+            if(matchesName && matchesDate) {
+                filteredCount++;
+                filteredAmount += o.total;
+                
+                container.innerHTML += `
+                    <div class="order-card" onclick="viewMemo(${o.id})">
+                        <div class="order-info">
+                            <h4>${o.customer}</h4>
+                            <p>${o.date}</p>
+                            <p style="font-size:10px; color:#666;">${o.address || ''}</p>
+                        </div>
+                        <div class="order-total">
+                            <b>${o.total} ৳</b>
+                            <p style="font-size:11px; text-align:right;">${o.items.length} আইটেম</p>
+                        </div>
+                    </div>`;
+            }
+        });
+
+        document.getElementById('totalOrderCount').innerText = filteredCount;
+        document.getElementById('totalOrderAmount').innerText = filteredAmount;
+
+        if(filteredCount === 0) {
+            container.innerHTML = '<p style="text-align:center; color:#555; margin-top:20px;">কোন অর্ডার পাওয়া যায়নি!</p>';
+        }
+    }
+
+    function viewMemo(id) {
+        currentOrder = orders.find(x => x.id === id);
+        let itemsHtml = currentOrder.items.map((it, i) => `
+            <tr>
+                <td>${i+1}</td>
+                <td>${it.name}</td>
+                <td>${it.qty}</td>
+                <td>${it.price}</td>
+                <td>${it.qty * it.price}</td>
+            </tr>`).join('');
+
+        document.getElementById('memoBody').innerHTML = `
+            <div class="memo-header">
+                <h2 style="margin:0; color:#000;">ক্যাশ মেমো</h2>
+                <p style="margin:5px 0;">দোকান: <b>${currentOrder.customer}</b></p>
+                <p style="margin:2px 0; font-size:13px;">মোবাইল: ${currentOrder.phone || 'N/A'}</p>
+                <p style="margin:2px 0; font-size:13px;">ঠিকানা: ${currentOrder.address || 'N/A'}</p>
+                <p style="margin:2px 0; font-size:11px; color:#666;">তারিখ: ${currentOrder.date}</p>
+            </div>
+            <table class="memo-table">
+                <thead><tr><th>#</th><th>আইটেম</th><th>QTY</th><th>দর</th><th>মোট</th></tr></thead>
+                <tbody>${itemsHtml}</tbody>
+            </table>
+            <div class="memo-footer">সর্বমোট: ${currentOrder.total} ৳</div>
+        `;
+        document.getElementById('memoModal').style.display = 'block';
+    }
+
+    function closeMemo() { document.getElementById('memoModal').style.display = 'none'; }
+
+    function thermalPrint() {
+        document.body.classList.add('thermal-mode');
+        setTimeout(() => {
+            window.print();
+            document.body.classList.remove('thermal-mode');
+        }, 100);
+    }
+
+    function sendWhatsApp() {
+        if(!currentOrder.phone) return alert("ফোন নাম্বার নেই!");
+        let msg = `*ক্যাশ মেমো - ${currentOrder.customer}*\nতারিখ: ${currentOrder.date}\n\n`;
+        currentOrder.items.forEach((it, i) => {
+            msg += `${i+1}. ${it.name} (${it.qty}x${it.price})=${it.qty*it.price}৳\n`;
+        });
+        msg += `\n*সর্বমোট বিল: ${currentOrder.total}৳*\nধন্যবাদ!`;
+        window.open(`https://wa.me/88${currentOrder.phone.replace(/\D/g, '')}?text=${encodeURIComponent(msg)}`, '_blank');
+    }
+
+    // অর্ডার মুছে ফেলার সময় স্টক রিফান্ড করার লজিক যুক্ত করা হয়েছে
+    async function deleteOrder() {
+        if(!confirm("মুছে ফেলতে চান? মুছলে মালের স্টক আবার বেড়ে যাবে।")) return;
+        
+        const tx = db.transaction(["orders", "products"], "readwrite");
+        const orderStore = tx.objectStore("orders");
+        const productStore = tx.objectStore("products");
+
+        // স্টক ফিরিয়ে দেওয়ার লজিক
+        currentOrder.items.forEach(item => {
+            if(item.pId) {
+                // নতুন অর্ডার আইডি দিয়ে স্টক ঠিক করা
+                productStore.get(item.pId).onsuccess = (e) => {
+                    const product = e.target.result;
+                    if(product) {
+                        product.stock = (parseFloat(product.stock) || 0) + item.qty;
+                        productStore.put(product);
+                    }
+                };
+            } else {
+                // পুরাতন অর্ডার নাম দিয়ে স্টক ঠিক করা
+                productStore.getAll().onsuccess = (e) => {
+                    const product = e.target.result.find(p => p.name === item.name);
+                    if(product) {
+                        product.stock = (parseFloat(product.stock) || 0) + item.qty;
+                        productStore.put(product);
+                    }
+                };
+            }
+        });
+
+        orderStore.delete(currentOrder.id).onsuccess = () => {
+            alert("অর্ডার ডিলিট হয়েছে এবং স্টক ঠিক করা হয়েছে!");
+            location.reload();
+        };
+    }
+
+    window.onclick = function(e) { if(e.target.className === 'modal') closeMemo(); }
+</script>
+</body>
+</html>

@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>প্রোডাক্ট ম্যানেজমেন্ট - V16.5 (Video Support)</title>
+    <style>
+        :root { --primary: #007bff; --success: #28a745; --danger: #dc3545; --warning: #ffc107; --bg: #121212; }
+        body { font-family: 'Segoe UI', sans-serif; background-color: var(--bg); color: white; padding: 15px; margin: 0; }
+        .container { max-width: 600px; margin: auto; background: #1e1e1e; padding: 20px; border-radius: 15px; border: 1px solid #333; }
+        h2 { text-align: center; color: var(--success); margin-bottom: 20px; }
+        .form-group { margin-bottom: 12px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; color: #bbb; font-size: 14px; }
+        input, select, textarea { width: 100%; padding: 12px; box-sizing: border-box; border: 1px solid #444; border-radius: 8px; font-size: 15px; background: #2d2d2d; color: white; outline: none; }
+        textarea { resize: vertical; font-family: inherit; }
+        
+        #imagePreviewContainer { 
+            display: flex; 
+            gap: 10px; 
+            overflow-x: auto; 
+            padding: 10px; 
+            background: #2d2d2d; 
+            border-radius: 10px; 
+            border: 2px dashed #444;
+            min-height: 120px;
+            margin-bottom: 15px;
+            align-items: center;
+        }
+        .preview-wrapper { position: relative; flex-shrink: 0; width: 100px; height: 100px; }
+        .preview-wrapper img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; border: 1px solid #555; }
+        .remove-img { 
+            position: absolute; top: -5px; right: -5px; 
+            background: var(--danger); color: white; border: none; 
+            border-radius: 50%; width: 22px; height: 22px; 
+            cursor: pointer; font-size: 12px; font-weight: bold; 
+            box-shadow: 0 0 5px rgba(0,0,0,0.5);
+        }
+
+        .add-btn { width: 100%; padding: 15px; background-color: var(--success); color: white; border: none; border-radius: 8px; font-size: 18px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        .profit-preview { font-size: 14px; color: var(--warning); margin-top: 5px; font-weight: bold; padding-left: 2px; }
+        .search-box { margin-top: 30px; margin-bottom: 10px; border-color: var(--primary); border-width: 2px; }
+        
+        .product-card { background: #2d2d2d; border: 1px solid #444; border-radius: 12px; padding: 10px; margin-top: 10px; display: flex; align-items: center; gap: 12px; position: relative; }
+        .product-card img { width: 60px; height: 60px; object-fit: cover; border-radius: 8px; }
+        .product-info { flex-grow: 1; }
+        .list-profit-badge { font-size: 11px; background: rgba(40, 167, 69, 0.2); color: #00ff88; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(40, 167, 69, 0.3); margin-top: 4px; display: inline-block; }
+        .group-badge { font-size: 10px; background: #444; color: #eee; padding: 1px 5px; border-radius: 3px; margin-right: 3px; }
+        .stock-badge { font-size: 10px; background: var(--primary); color: white; padding: 2px 6px; border-radius: 4px; margin-left: 5px; }
+        .video-badge { font-size: 10px; background: #e67e22; color: white; padding: 2px 6px; border-radius: 4px; margin-left: 5px; }
+        
+        .action-btns { display: flex; flex-direction: column; gap: 5px; }
+        .edit-btn { background-color: var(--warning); color: black; border: none; padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: bold; }
+        .delete-btn { background-color: var(--danger); color: white; border: none; padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2 id="formTitle">নতুন প্রোডাক্ট যোগ করুন</h2>
+    
+    <label>প্রোডাক্টের ছবি (একাধিক):</label>
+    <div id="imagePreviewContainer">
+        <span style="color: #888; margin: auto;">ছবির প্রিভিউ এখানে দেখাবে</span>
+    </div>
+
+    <input type="hidden" id="pId">
+
+    <div class="form-group">
+        <input type="file" id="pImage" accept="image/*" multiple onchange="processImages()">
+    </div>
+    
+    <div class="form-group">
+        <label>প্রোডাক্টের নাম:</label>
+        <input type="text" id="pName" placeholder="নাম লিখুন">
+    </div>
+
+    <div class="form-group">
+        <label>সাপ্লায়ার সিলেক্ট করুন:</label>
+        <select id="pSupplier">
+            <option value="">সাপ্লায়ার বাছাই করুন...</option>
+        </select>
+    </div>
+
+    <div class="form-group">
+        <label>গ্রুপ/ক্যাটাগরি (একাধিক হলে কমা দিন):</label>
+        <input type="text" id="pCategory" list="groupSuggestions" placeholder="যেমন: মুদি, অফার, কসমেটিকস">
+        <datalist id="groupSuggestions"></datalist>
+    </div>
+
+    <div class="form-group">
+        <label>ডিসক্রিপশন (বিবরণ):</label>
+        <textarea id="pDesc" rows="2" placeholder="প্রোডাক্ট সম্পর্কে কিছু লিখুন..."></textarea>
+    </div>
+
+    <div class="form-group">
+        <label>ভিডিও ফাইলের নাম (উদাঃ gum_video.mp4):</label>
+        <input type="text" id="pVideo" placeholder="ভিডিও ফোল্ডারে থাকা ফাইলের নাম দিন">
+    </div>
+
+    <div style="display: flex; gap: 10px;">
+        <div class="form-group" style="flex: 1;">
+            <label>কেনা দাম:</label>
+            <input type="number" id="pCost" placeholder="০" oninput="calculateProfit()">
+        </div>
+        <div class="form-group" style="flex: 1;">
+            <label>বিক্রয় মূল্য:</label>
+            <input type="number" id="pSell" placeholder="০" oninput="calculateProfit()">
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label>শুরুর স্টক (পিস/প্যাকেট):</label>
+        <input type="number" id="pStock" placeholder="০">
+    </div>
+    
+    <div id="profitCalcDisplay" class="profit-preview">লাভ: ০৳ (০%)</div>
+
+    <button id="mainBtn" class="add-btn" onclick="saveProduct()">লিস্টে সেভ করুন</button>
+    <button id="cancelBtn" class="add-btn" style="background: #555; display: none; margin-top: 5px;" onclick="resetForm()">বাতিল করুন</button>
+
+    <input type="text" id="pSearch" class="search-box" placeholder="নাম, গ্রুপ বা সাপ্লায়ার লিখে খুঁজুন..." onkeyup="displayProducts()">
+
+    <div id="productList"></div>
+</div>
+
+<script src="config.js"></script>
+
+<script>
+    let db;
+    let compressedImages = [];
+    let currentProductStatus = "active";
+
+    openDB(function(database) {
+        db = database;
+        loadSuppliers();
+        displayProducts();
+    });
+
+    function calculateProfit() {
+        const cost = parseFloat(document.getElementById('pCost').value) || 0;
+        const sell = parseFloat(document.getElementById('pSell').value) || 0;
+        const display = document.getElementById('profitCalcDisplay');
+
+        if(cost > 0) {
+            const profit = sell - cost;
+            const percent = ((profit / cost) * 100).toFixed(1);
+            display.innerHTML = `লাভ: ${profit.toFixed(2)}৳ (${percent}%)`;
+            display.style.color = profit >= 0 ? "#00ff88" : "#ff4444";
+        } else {
+            display.innerHTML = `লাভ: ০৳ (০%)`;
+            display.style.color = "var(--warning)";
+        }
+    }
+
+    function loadSuppliers() {
+        const tx = db.transaction("suppliers", "readonly");
+        tx.objectStore("suppliers").getAll().onsuccess = e => {
+            const select = document.getElementById('pSupplier');
+            select.innerHTML = '<option value="">সাপ্লায়ার বাছাই করুন...</option>';
+            e.target.result.forEach(s => {
+                const opt = document.createElement('option');
+                opt.value = s.name;
+                opt.textContent = s.name;
+                select.appendChild(opt);
+            });
+        };
+    }
+
+    function processImages() {
+        const files = document.getElementById('pImage').files;
+        if (!files.length) return;
+
+        Array.from(files).forEach(file => {
+            const reader = new FileReader();
+            reader.readAsDataURL(file);
+            reader.onload = e => {
+                const img = new Image();
+                img.src = e.target.result;
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const MAX_WIDTH = 400;
+                    canvas.width = MAX_WIDTH;
+                    canvas.height = img.height * (MAX_WIDTH / img.width);
+                    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+                    const base64 = canvas.toDataURL('image/jpeg', 0.8);
+                    compressedImages.push(base64);
+                    renderPreviews();
+                };
+            };
+        });
+        document.getElementById('pImage').value = "";
+    }
+
+    function renderPreviews() {
+        const container = document.getElementById('imagePreviewContainer');
+        if (compressedImages.length === 0) {
+            container.innerHTML = '<span style="color: #888; margin: auto;">ছবির প্রিভিউ এখানে দেখাবে</span>';
+            return;
+        }
+        container.innerHTML = compressedImages.map((src, index) => `
+            <div class="preview-wrapper">
+                <img src="${src}">
+                <button class="remove-img" onclick="removeImage(${index})">×</button>
+            </div>
+        `).join('');
+    }
+
+    function removeImage(index) {
+        compressedImages.splice(index, 1);
+        renderPreviews();
+    }
+
+    function saveProduct() {
+        const id = document.getElementById('pId').value;
+        const name = document.getElementById('pName').value.trim();
+        const supplier = document.getElementById('pSupplier').value;
+        const catInput = document.getElementById('pCategory').value;
+        const catArray = catInput.split(',').map(item => item.trim()).filter(item => item !== "");
+        const desc = document.getElementById('pDesc').value.trim();
+        const video = document.getElementById('pVideo').value.trim(); // ভিডিও ফিল্ড
+        const cost = parseFloat(document.getElementById('pCost').value);
+        const sell = parseFloat(document.getElementById('pSell').value);
+        const stock = parseFloat(document.getElementById('pStock').value) || 0;
+
+        if(!name || !supplier || isNaN(cost) || isNaN(sell)) {
+            alert('সাপ্লায়ারসহ সব তথ্য সঠিকভাবে দিন!');
+            return;
+        }
+
+        const tx = db.transaction("products", "readwrite");
+        const productData = { 
+            id: id ? parseInt(id) : Date.now(), 
+            name, 
+            supplier, 
+            category: catArray, 
+            description: desc, 
+            video: video, // ভিডিও ডাটা সেভ
+            cost, 
+            sell, 
+            stock, 
+            images: compressedImages,
+            status: id ? currentProductStatus : "active"
+        };
+        
+        tx.objectStore("products").put(productData).onsuccess = () => {
+            alert(id ? "সফলভাবে আপডেট হয়েছে!" : "সফলভাবে সেভ হয়েছে!");
+            resetForm();
+            displayProducts();
+        };
+    }
+
+    function editProduct(id) {
+        const tx = db.transaction("products", "readonly");
+        tx.objectStore("products").get(id).onsuccess = e => {
+            const p = e.target.result;
+            if (!p) return;
+
+            document.getElementById('pId').value = p.id;
+            document.getElementById('pName').value = p.name;
+            document.getElementById('pSupplier').value = p.supplier;
+            document.getElementById('pCategory').value = Array.isArray(p.category) ? p.category.join(', ') : (p.category || '');
+            document.getElementById('pDesc').value = p.description || "";
+            document.getElementById('pVideo').value = p.video || ""; // ভিডিও লোড
+            document.getElementById('pCost').value = p.cost;
+            document.getElementById('pSell').value = p.sell;
+            document.getElementById('pStock').value = p.stock || 0; 
+            
+            if (p.images) compressedImages = [...p.images];
+            else if (p.image) compressedImages = [p.image];
+            else compressedImages = [];
+            
+            currentProductStatus = p.status || "active";
+            renderPreviews();
+
+            document.getElementById('formTitle').innerText = "প্রোডাক্ট আপডেট করুন";
+            document.getElementById('mainBtn').innerText = "আপডেট কনফার্ম করুন";
+            document.getElementById('cancelBtn').style.display = "block";
+            
+            calculateProfit();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+    }
+
+    function resetForm() {
+        document.getElementById('pId').value = '';
+        document.getElementById('pName').value = '';
+        document.getElementById('pCategory').value = '';
+        document.getElementById('pDesc').value = '';
+        document.getElementById('pVideo').value = ''; // ভিডিও ক্লিয়ার
+        document.getElementById('pCost').value = '';
+        document.getElementById('pSell').value = '';
+        document.getElementById('pStock').value = '';
+        document.getElementById('pImage').value = '';
+        document.getElementById('pSupplier').value = '';
+        compressedImages = [];
+        renderPreviews();
+        document.getElementById('profitCalcDisplay').innerHTML = `লাভ: ০৳ (০%)`;
+        currentProductStatus = "active";
+        
+        document.getElementById('formTitle').innerText = "নতুন প্রোডাক্ট যোগ করুন";
+        document.getElementById('mainBtn').innerText = "লিস্টে সেভ করুন";
+        document.getElementById('cancelBtn').style.display = "none";
+    }
+
+    function displayProducts() {
+        const tx = db.transaction("products", "readonly");
+        const store = tx.objectStore("products");
+        const searchTerm = document.getElementById('pSearch').value.toLowerCase();
+
+        store.getAll().onsuccess = e => {
+            const products = e.target.result;
+            const productList = document.getElementById('productList');
+            productList.innerHTML = '<h3 style="margin-top:20px;">আপনার প্রোডাক্ট লিস্ট:</h3>';
+            
+            updateGroupSuggestions(products);
+
+            const filteredProducts = products.filter(p => {
+                const nameMatch = p.name.toLowerCase().includes(searchTerm);
+                const supplierMatch = p.supplier.toLowerCase().includes(searchTerm);
+                const catStr = Array.isArray(p.category) ? p.category.join(' ') : (p.category || '');
+                const catMatch = catStr.toLowerCase().includes(searchTerm);
+                return nameMatch || supplierMatch || catMatch;
+            });
+
+            filteredProducts.slice().reverse().forEach(p => {
+                const profitPercent = p.cost > 0 ? (((p.sell - p.cost) / p.cost) * 100).toFixed(1) : 0;
+                let displayImg = "https://via.placeholder.com/60";
+                if(p.images && p.images.length > 0) displayImg = p.images[0];
+                else if(p.image) displayImg = p.image;
+
+                const catBadges = Array.isArray(p.category) ? 
+                    p.category.map(c => `<span class="group-badge">${c}</span>`).join('') : 
+                    `<span class="group-badge">${p.category || ''}</span>`;
+
+                const vBadge = p.video ? `<span class="video-badge">🎥 ভিডিও আছে</span>` : '';
+
+                productList.innerHTML += `
+                    <div class="product-card">
+                        <img src="${displayImg}">
+                        <div class="product-info">
+                            <h4 style="margin:0">${p.name} <span class="stock-badge">স্টক: ${p.stock || 0}</span> ${vBadge}</h4>
+                            <div style="margin-top:2px;">${catBadges}</div>
+                            <p style="margin:0; font-size:11px; color:#aaa;">সাপ্লায়ার: ${p.supplier}</p>
+                            <p style="margin:0; font-size:12px; color:var(--success);">বিক্রি: ${p.sell}৳ 
+                                <span class="list-profit-badge">${profitPercent}% লাভ</span>
+                            </p>
+                        </div>
+                        <div class="action-btns">
+                            <button class="edit-btn" onclick="editProduct(${p.id})">এডিট</button>
+                            <button class="delete-btn" onclick="deleteProduct(${p.id})">মুছুন</button>
+                        </div>
+                    </div>`;
+            });
+        };
+    }
+
+    function updateGroupSuggestions(products) {
+        const allGroups = new Set();
+        products.forEach(p => {
+            if (Array.isArray(p.category)) p.category.forEach(c => allGroups.add(c));
+            else if (p.category) allGroups.add(p.category);
+        });
+        const dl = document.getElementById('groupSuggestions');
+        dl.innerHTML = Array.from(allGroups).map(g => `<option value="${g}">`).join('');
+    }
+
+    function deleteProduct(id) {
+        if(!confirm("মুছে ফেলতে চান?")) return;
+        const tx = db.transaction("products", "readwrite");
+        tx.objectStore("products").delete(id).onsuccess = () => displayProducts();
+    }
+</script>
+</body>
+</html>

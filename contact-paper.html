@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>প্রফেশনাল ব্যবসায়িক অঙ্গীকারনামা</title>
+    <style>
+        :root { --primary: #007bff; --bg: #121212; }
+        body { font-family: 'Segoe UI', Arial, sans-serif; background: #f4f7f6; margin: 0; padding: 10px; }
+        
+        /* ফরম ডিজাইন (প্রিন্টে দেখাবে না) */
+        .no-print { background: #fff; padding: 20px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); max-width: 700px; margin: auto; }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        label { display: block; font-size: 12px; color: #666; font-weight: bold; margin-top: 10px; }
+        input, textarea, select { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px; box-sizing: border-box; font-size: 14px; }
+        .full-width { grid-column: span 2; }
+        .btn-gen { background: var(--primary); color: white; border: none; padding: 15px; width: 100%; border-radius: 8px; font-weight: bold; cursor: pointer; margin-top: 20px; font-size: 16px; }
+
+        /* লিগ্যাল পেপার ডিজাইন (A4 সাইজ) */
+        .legal-paper { background: white; color: black; padding: 60px; width: 210mm; min-height: 297mm; margin: 20px auto; border: 1px solid #ccc; box-sizing: border-box; display: none; position: relative; line-height: 1.6; }
+        .watermark { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-45deg); font-size: 80px; color: rgba(0,0,0,0.03); white-space: nowrap; pointer-events: none; font-weight: bold; }
+        
+        .header { text-align: center; border-bottom: 3px double #000; padding-bottom: 10px; margin-bottom: 30px; }
+        .header h1 { margin: 0; font-size: 26px; text-decoration: underline; }
+        
+        .party-details { margin-bottom: 20px; text-align: justify; }
+        .clause-title { font-weight: bold; text-decoration: underline; margin-top: 15px; display: block; }
+        .terms-list { margin-left: 20px; }
+        .terms-list li { margin-bottom: 8px; text-align: justify; }
+        
+        .signature-section { display: grid; grid-template-columns: 1fr 1fr; gap: 50px; margin-top: 80px; }
+        .sig-box { text-align: center; border-top: 1px solid #000; padding-top: 5px; font-weight: bold; }
+
+        @media print {
+            .no-print { display: none !important; }
+            body { background: white; padding: 0; }
+            .legal-paper { display: block !important; border: none; margin: 0; width: 100%; padding: 40px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="no-print">
+    <h2 style="text-align:center; color: var(--primary);">📜 ব্যবসায়িক সরবরাহ চুক্তিপত্র ফরম</h2>
+    
+    <div class="form-grid">
+        <!-- আপনার তথ্য -->
+        <h4 class="full-width" style="margin-bottom:0; border-bottom:1px solid #eee;">আপনার তথ্য (প্রথম পক্ষ)</h4>
+        <div><label>আপনার নাম:</label><input type="text" id="myName"></div>
+        <div><label>আপনার NID নাম্বার:</label><input type="text" id="myNID"></div>
+
+        <!-- সাপ্লায়ারের তথ্য -->
+        <h4 class="full-width" style="margin-bottom:0; border-bottom:1px solid #eee; margin-top:20px;">সাপ্লায়ারের তথ্য (দ্বিতীয় পক্ষ)</h4>
+        <div><label>মালিকের নাম:</label><input type="text" id="supOwner"></div>
+        <div><label>দোকানের নাম:</label><input type="text" id="supShop"></div>
+        <div><label>দোকান/স্টল নং:</label><input type="text" id="supNo"></div>
+        <div><label>সাপ্লায়ারের NID:</label><input type="text" id="supNID"></div>
+        <div><label>মোবাইল নাম্বার:</label><input type="text" id="supPhone"></div>
+        <div><label>ঠিকানা (চকবাজার):</label><input type="text" id="supAddr"></div>
+
+        <!-- শর্তাবলী -->
+        <h4 class="full-width" style="margin-bottom:0; border-bottom:1px solid #eee; margin-top:20px;">চুক্তির শর্তাবলী</h4>
+        <div>
+            <label>রিটার্ন সময়সীমা (ঘণ্টা):</label>
+            <select id="returnHours">
+                <option value="১২">১২ ঘণ্টা</option>
+                <option value="২৪">২৪ ঘণ্টা</option>
+                <option value="৪৮">৪৮ ঘণ্টা</option>
+                <option value="৭২">৭২ ঘণ্টা</option>
+            </select>
+        </div>
+        <div>
+            <label>কুরিয়ার খরচ বহনকারী:</label>
+            <select id="courierRule">
+                <option value="উভয় পক্ষ ৫০% হারে">উভয় পক্ষ (৫০-৫০)</option>
+                <option value="সম্পূর্ণ দ্বিতীয় পক্ষ (সাপ্লায়ার)">সাপ্লায়ার (১০০%)</option>
+                <option value="আলোচনা সাপেক্ষে">আলোচনা সাপেক্ষে</option>
+            </select>
+        </div>
+    </div>
+
+    <button class="btn-gen" onclick="generateLegalContract()">চুক্তিপত্র জেনারেট ও প্রিন্ট করুন</button>
+</div>
+
+<!-- প্রিন্ট এরিয়া -->
+<div id="legalPaper" class="legal-paper">
+    <div class="watermark">CONFIDENTIAL</div>
+    
+    <div class="header">
+        <h1>ব্যবসায়িক সরবরাহ অঙ্গীকারনামা</h1>
+        <p>তারিখ: <span id="cDate"></span></p>
+    </div>
+
+    <div class="party-details">
+        এই দ্বিপাক্ষিক ব্যবসায়িক সরবরাহ চুক্তিপত্রটি আজ অত্র তারিখে সম্পাদিত হলো। 
+        <br><br>
+        <b>প্রথম পক্ষ:</b> <span id="dMyName"></span>, NID: <span id="dMyNID"></span>।
+        <br>
+        <b>দ্বিতীয় পক্ষ (সরবরাহকারী):</b> <span id="dSupOwner"></span>, প্রতিষ্ঠানের নাম: <b><span id="dSupShop"></span></b>, দোকান নং: <span id="dSupNo"></span>, NID: <span id="dSupNID"></span>, মোবাইল: <span id="dSupPhone"></span>, ঠিকানা: <span id="dSupAddr"></span>।
+    </div>
+
+    <span class="clause-title">চুক্তির শর্তাবলী নিম্নরূপ:</span>
+    <ol class="terms-list">
+        <li>দ্বিতীয় পক্ষ সর্বদা প্রথম পক্ষকে উন্নতমানের এবং মেয়াদযুক্ত ফ্রেশ পণ্য সরবরাহ করতে অঙ্গীকারবদ্ধ থাকছেন।</li>
+        <li>পণ্য রিসিভ করার পরবর্তী <b><span id="dHours"></span> ঘণ্টার</b> মধ্যে যদি কোনো পণ্য ভাঙ্গা, নষ্ট বা ত্রুটিযুক্ত পাওয়া যায়, তবে প্রথম পক্ষ প্রমাণসহ দাবি উত্থাপন করলে দ্বিতীয় পক্ষ তা পরিবর্তন বা সমপরিমাণ টাকা ফেরত দিতে বাধ্য থাকিবেন।</li>
+        <li>ভুল বা ত্রুটিপূর্ণ পণ্য সরবরাহের ক্ষেত্রে রিটার্ন ও পুনরায় পাঠানোর কুরিয়ার চার্জ <b><span id="dCourier"></span></b> বহন করিবেন।</li>
+        <li>পরিবহনের সময় প্যাকিংয়ের দুর্বলতার কারণে কোনো মালামাল ক্ষতিগ্রস্ত হলে তার সম্পূর্ণ দায়ভার দ্বিতীয় পক্ষ গ্রহণ করিবেন।</li>
+        <li>উভয় পক্ষ একে অপরের ব্যবসায়িক গোপনীয়তা রক্ষা করিবেন এবং কোনো প্রকার প্রতারণার আশ্রয় গ্রহণ করিবেন না।</li>
+        <li>ভবিষ্যতে কোনো বিরোধ দেখা দিলে উভয় পক্ষ আলোচনার মাধ্যমে অথবা স্থানীয় ব্যবসায়ী সমিতির মাধ্যমে সমাধান করিবেন।</li>
+    </ol>
+
+    <p style="margin-top:20px;">আমি/আমরা সজ্ঞানে, সুস্থ মস্তিষ্কে এই অঙ্গীকারনামার সকল শর্ত পড়িয়া ও বুঝিয়া স্বাক্ষর প্রদান করিলাম।</p>
+
+    <div class="signature-section">
+        <div class="sig-box">প্রথম পক্ষের স্বাক্ষর (সিলসহ)</div>
+        <div class="sig-box">দ্বিতীয় পক্ষের স্বাক্ষর (সিলসহ)</div>
+        <div class="sig-box" style="margin-top:20px;">সাক্ষী ১ (নাম ও স্বাক্ষর)</div>
+        <div class="sig-box" style="margin-top:20px;">সাক্ষী ২ (নাম ও স্বাক্ষর)</div>
+    </div>
+
+    <div style="position: absolute; bottom: 30px; left: 0; width: 100%; text-align: center; font-size: 10px; color: #999;">
+        সিস্টেম জেনারেটেড ডিজিটাল ডকুমেন্ট আইডি: <span id="docID"></span>
+    </div>
+</div>
+
+<script>
+    function generateLegalContract() {
+        const fields = ['myName', 'myNID', 'supOwner', 'supShop', 'supNo', 'supNID', 'supPhone', 'supAddr', 'returnHours', 'courierRule'];
+        let valid = true;
+        
+        fields.forEach(f => {
+            const val = document.getElementById(f).value;
+            if(!val) valid = false;
+            if(document.getElementById('d' + f.charAt(0).toUpperCase() + f.slice(1))) {
+                document.getElementById('d' + f.charAt(0).toUpperCase() + f.slice(1)).innerText = val;
+            }
+        });
+
+        // Special handling for the IDs that don't match the pattern exactly
+        document.getElementById('dMyName').innerText = document.getElementById('myName').value;
+        document.getElementById('dMyNID').innerText = document.getElementById('myNID').value;
+        document.getElementById('dHours').innerText = document.getElementById('returnHours').value;
+        document.getElementById('dCourier').innerText = document.getElementById('courierRule').value;
+
+        if(!valid) return alert("দয়া করে সব তথ্য পূরণ করুন। NID এবং দোকান নাম্বার আইনি প্রমাণের জন্য জরুরি।");
+
+        document.getElementById('cDate').innerText = new Date().toLocaleDateString('bn-BD');
+        document.getElementById('docID').innerText = "AGR-" + Date.now().toString().slice(-8);
+        
+        document.getElementById('legalPaper').style.display = 'block';
+        window.print();
+    }
+</script>
+
+</body>
+</html>

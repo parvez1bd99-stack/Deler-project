@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>মাস্টার ভেরিফিকেশন স্ক্যানার - V16.1</title>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        body { font-family: sans-serif; background: #000; color: white; margin: 0; text-align: center; }
+        .container { padding: 15px; max-width: 450px; margin: auto; }
+        
+        #reader { width: 100%; border-radius: 20px; overflow: hidden; border: 2px solid #333; margin-top: 10px; }
+        
+        .status-card { margin-top: 20px; padding: 20px; border-radius: 20px; display: none; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        .valid { background: #1b5e20; border: 2px solid #4caf50; }
+        .invalid { background: #b71c1c; border: 2px solid #f44336; }
+        
+        #resImg { width: 120px; height: 120px; object-fit: cover; border-radius: 15px; border: 3px solid white; margin: 10px auto; display: none; }
+        
+        h2 { margin: 5px 0; font-size: 22px; }
+        p { margin: 5px 0; font-size: 14px; opacity: 0.8; }
+        
+        .btn-action { margin-top: 20px; padding: 12px 40px; border-radius: 30px; border: none; background: #fff; color: #000; font-weight: bold; cursor: pointer; font-size: 16px; display: inline-block; }
+        
+        /* নতুন আপলোড বাটনের স্টাইল */
+        .upload-section { margin-top: 15px; }
+        #file-input { display: none; }
+        .btn-secondary { background: #333; color: #fff; border: 1px solid #555; padding: 10px 20px; font-size: 14px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h3 style="color:#ffc107; margin-bottom: 10px;">🛡️ প্রোডাকশন ভেরিফাই সিস্টেম</h3>
+    
+    <!-- ক্যামেরা উইন্ডো -->
+    <div id="reader"></div>
+
+    <!-- গ্যালারি থেকে ছবি সিলেক্ট করার অপশন -->
+    <div class="upload-section" id="uploadArea">
+        <p>অথবা</p>
+        <label for="file-input" class="btn-action btn-secondary">🖼️ গ্যালারি থেকে ছবি নিন</label>
+        <input type="file" id="file-input" accept="image/*">
+    </div>
+
+    <!-- রেজাল্ট কার্ড -->
+    <div id="statusCard" class="status-card">
+        <h1 id="resIcon" style="margin:0; font-size: 40px;"></h1>
+        <h2 id="resTitle"></h2>
+        
+        <img id="resImg" src="">
+        
+        <h3 id="resName" style="color: #fff; font-size: 24px; margin: 10px 0;"></h3>
+        <p id="resId"></p>
+        
+        <button class="btn-action" onclick="location.reload()">পরবর্তী স্ক্যান</button>
+    </div>
+</div>
+
+<script src="config.js"></script>
+<script>
+    let db, allProducts = [];
+    let html5QrCode; 
+
+    // ডাটাবেস থেকে সব মাল লোড করা
+    openDB(function(database) { 
+        db = database; 
+        const tx = db.transaction("p_products", "readonly");
+        tx.objectStore("p_products").getAll().onsuccess = e => {
+            allProducts = e.target.result;
+            startScanner();
+        };
+    });
+
+    function startScanner() {
+        const scanner = new Html5QrcodeScanner("reader", { fps: 20, qrbox: 250 });
+        
+        scanner.render((decodedText) => {
+            handleSuccess(decodedText, scanner);
+        });
+
+        // ফাইল ইনপুট হ্যান্ডলিং
+        const fileInput = document.getElementById('file-input');
+        fileInput.addEventListener('change', e => {
+            if (e.target.files.length === 0) return;
+            
+            const imageFile = e.target.files[0];
+            // নতুন একটা স্ক্যানার অবজেক্ট তৈরি ফাইল পড়ার জন্য
+            if(!html5QrCode) html5QrCode = new Html5Qrcode("reader");
+
+            html5QrCode.scanFile(imageFile, true)
+                .then(decodedText => {
+                    scanner.clear(); // ক্যামেরা বন্ধ করা
+                    handleSuccess(decodedText);
+                })
+                .catch(err => {
+                    alert("ভুল ছবি অথবা কিউআর কোড পাওয়া যায়নি!");
+                    console.error(err);
+                });
+        });
+    }
+
+    function handleSuccess(decodedText, scannerInstance = null) {
+        if(scannerInstance) scannerInstance.clear();
+        
+        document.getElementById('reader').style.display = 'none';
+        document.getElementById('uploadArea').style.display = 'none';
+        verifyProduct(decodedText);
+    }
+
+    function verifyProduct(code) {
+        const card = document.getElementById('statusCard');
+        const img = document.getElementById('resImg');
+        const name = document.getElementById('resName');
+        const title = document.getElementById('resTitle');
+        const icon = document.getElementById('resIcon');
+        
+        card.style.display = "block";
+
+        try {
+            const decoded = atob(code); 
+            if(decoded.startsWith("PM-SECURE-")) {
+                const pId = parseInt(decoded.split("-")[2]);
+                const product = allProducts.find(x => x.id === pId);
+
+                if(product) {
+                    card.className = "status-card valid";
+                    icon.innerText = "✅";
+                    title.innerText = "আসল মালামাল";
+                    name.innerText = product.name;
+                    
+                    if(product.image) {
+                        img.src = product.image;
+                        img.style.display = "block";
+                    }
+                    
+                    document.getElementById('resId').innerText = `মাস্টার আইডি: ${pId}`;
+                    return;
+                }
+            }
+            throw new Error();
+        } catch (e) {
+            card.className = "status-card invalid";
+            icon.innerText = "❌";
+            title.innerText = "নকল/অন্য মাল!";
+            img.style.display = "none";
+            name.innerText = "সতর্কতা: এটি আপনার সাপ্লাই নয়!";
+            document.getElementById('resId').innerText = "কোনো রেকর্ড পাওয়া যায়নি।";
+        }
+    }
+</script>
+</body>
+</html>

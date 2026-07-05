@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>সাপ্লায়ার ম্যানেজমেন্ট - V16</title>
+    <style>
+        :root { --primary: #007bff; --success: #28a745; --danger: #dc3545; --warning: #ffc107; --bg: #121212; --info: #17a2b8; }
+        body { font-family: 'Segoe UI', sans-serif; background-color: var(--bg); color: white; padding: 15px; margin: 0; }
+        .container { max-width: 500px; margin: auto; background: #1e1e1e; padding: 20px; border-radius: 15px; border: 1px solid #333; }
+        h2 { text-align: center; color: var(--primary); margin-bottom: 20px; }
+        .form-group { margin-bottom: 12px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; color: #bbb; font-size: 14px; }
+        input, select, textarea { width: 100%; padding: 12px; box-sizing: border-box; border: 1px solid #444; border-radius: 8px; background: #2d2d2d; color: white; outline: none; }
+        
+        /* ইমেজ প্রিভিউ বক্স */
+        .img-preview { width: 100%; height: 100px; border: 2px dashed #444; border-radius: 10px; display: flex; align-items: center; justify-content: center; cursor: pointer; overflow: hidden; background: #252525; margin-bottom: 15px; }
+        .img-preview img { width: 100%; height: 100%; object-fit: contain; }
+
+        #searchInput { border: 2px solid var(--primary); margin-top: 10px; margin-bottom: 10px; background: #1e1e1e; }
+
+        #statusMsg { text-align: center; font-weight: bold; margin-bottom: 10px; min-height: 20px; font-size: 14px; }
+        .msg-success { color: #28a745; }
+        .msg-error { color: #dc3545; }
+
+        .btn-save { width: 100%; padding: 15px; background-color: var(--success); color: white; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        .btn-update { background-color: var(--warning); color: #000; }
+        
+        /* রেসপন্সিভ সাপ্লায়ার কার্ড (এক লাইনে) */
+        .supplier-card { background: #2d2d2d; border: 1px solid #444; border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+        
+        .card-main { display: flex; align-items: center; gap: 12px; }
+        .sup-list-img { width: 55px; height: 55px; border-radius: 10px; object-fit: cover; border: 1px solid #444; background: #252525; flex-shrink: 0; }
+        
+        .supplier-info { flex: 1; min-width: 0; }
+        .supplier-info b { font-size: 16px; color: #fff; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .supplier-info small { color: var(--warning); font-size: 12px; }
+        
+        .phone-list { margin-top: 5px; }
+        .phone-item { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; background: #383838; padding: 4px 8px; border-radius: 5px; }
+        .call-link { color: #00bfff; text-decoration: none; font-size: 13px; font-weight: bold; flex-grow: 1; }
+        .wa-link { color: #25d366; text-decoration: none; font-size: 11px; font-weight: bold; }
+        
+        .card-actions { 
+            display: flex; 
+            gap: 8px; 
+            margin-top: 10px; 
+            border-top: 1px solid #444; 
+            padding-top: 10px;
+        }
+        .card-actions button { flex: 1; background: none; border: 1px solid #555; border-radius: 6px; padding: 6px; cursor: pointer; font-size: 12px; font-weight: bold; }
+        .edit-btn { color: var(--warning); border-color: var(--warning) !important; }
+        .info-btn { color: var(--info); border-color: var(--info) !important; }
+        .delete-btn { color: var(--danger); border-color: var(--danger) !important; }
+
+        #detailModal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 999; justify-content: center; align-items: center; }
+        .modal-content { background: #222; padding: 20px; border-radius: 12px; width: 85%; max-width: 400px; border: 1px solid #444; text-align: center; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #444; padding-bottom: 10px; margin-bottom: 15px; }
+        .close-modal { color: #fff; font-size: 24px; cursor: pointer; }
+        .modal-img { width: 80px; height: 80px; border-radius: 10px; object-fit: cover; margin-bottom: 10px; border: 2px solid var(--info); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2 id="formTitle">নতুন সাপ্লায়ার যোগ করুন</h2>
+    <div id="statusMsg"></div>
+
+    <input type="hidden" id="editId" value="">
+
+    <!-- ইমেজ সিলেকশন -->
+    <div class="img-preview" id="imgBox" onclick="showImageOptions()">
+        <span>📷 সাপ্লায়ারের ছবি তুলুন</span>
+    </div>
+    <input type="file" id="fileInput" accept="image/*" style="display:none" onchange="handleImage(event)">
+    <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display:none" onchange="handleImage(event)">
+
+    <div class="form-group">
+        <label>সাপ্লায়ারের নাম:</label>
+        <input type="text" id="sName" placeholder="নাম লিখুন">
+    </div>
+
+    <div class="form-group">
+        <label>মোবাইল নাম্বার (একাধিক হলে কমা দিন):</label>
+        <input type="text" id="sPhone" placeholder="017..., 018...">
+    </div>
+
+    <div class="form-group">
+        <label>ক্যাটাগরি:</label>
+        <select id="sCat">
+            <option value="মুদি">মুদি মাল</option>
+            <option value="ইলেকট্রিক">ইলেকট্রিক</option>
+            <option value="কসমেটিকস">কসমেটিকস</option>
+            <option value="ইমিটেশন">ইমিটেশন আইটেম </option>
+            <option value="মনোহরি">মনোহরি আইটেম </option>
+            <option value="অন্যান্য">অন্যান্য</option>
+        </select>
+    </div>
+
+    <div class="form-group">
+        <label>আইটেম বা ডেসক্রিপশন (যাবতীয় তথ্য):</label>
+        <textarea id="sDesc" rows="3" placeholder="কি কি মাল পাওয়া যায়..."></textarea>
+    </div>
+
+    <button class="btn-save" id="saveBtn" onclick="saveSupplier()">সাপ্লায়ার সেভ করুন</button>
+    <button class="btn-save" id="cancelBtn" onclick="resetForm()" style="display:none; background:#666; margin-top:5px;">বাতিল করুন</button>
+
+    <hr style="margin-top: 25px; border: 0; border-top: 1px solid #444;">
+
+    <div class="form-group">
+        <label>সাপ্লায়ার খুঁজুন:</label>
+        <input type="text" id="searchInput" placeholder="নাম, নাম্বার বা পণ্যের নাম লিখে খুঁজুন..." onkeyup="displaySuppliers()">
+    </div>
+
+    <div id="supplierList" style="margin-top:10px;"></div>
+</div>
+
+<div id="detailModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 id="modalName" style="margin:0; color:var(--info);">সাপ্লায়ার তথ্য</h3>
+            <span class="close-modal" onclick="closeModal()">&times;</span>
+        </div>
+        <img id="modalSupImg" class="modal-img" src="">
+        <div id="modalBody" style="line-height: 1.6; color: #ddd; white-space: pre-wrap; text-align: left; font-size: 14px;"></div>
+    </div>
+</div>
+
+<script src="config.js"></script>
+
+<script>
+    let db;
+    let currentBase64 = "";
+
+    // ডাটাবেজ ওপেন লজিক (অপরিবর্তিত)
+    openDB(function(database) {
+        db = database;
+        displaySuppliers();
+    });
+
+    function showImageOptions() {
+        const choice = confirm("সরাসরি ছবি তুলতে চাইলে 'OK' চাপুন। \nগ্যালারি থেকে নিতে চাইলে 'Cancel' চাপুন।");
+        if (choice) {
+            document.getElementById('cameraInput').click();
+        } else {
+            document.getElementById('fileInput').click();
+        }
+    }
+
+    function handleImage(e) {
+        const file = e.target.files[0];
+        if(!file) return;
+        const reader = new FileReader();
+        reader.onload = function(event) {
+            currentBase64 = event.target.result;
+            document.getElementById('imgBox').innerHTML = `<img src="${currentBase64}">`;
+        };
+        reader.readAsDataURL(file);
+    }
+
+    function showStatus(text, type) {
+        const msgDiv = document.getElementById('statusMsg');
+        msgDiv.innerText = text;
+        msgDiv.className = type === "success" ? "msg-success" : "msg-error";
+        setTimeout(() => msgDiv.innerText = "", 3000);
+    }
+
+    // সেভ ফাংশন (পুরানো লজিক ঠিক রাখা হয়েছে)
+    function saveSupplier() {
+        const name = document.getElementById('sName').value.trim();
+        const phoneInput = document.getElementById('sPhone').value.trim();
+        const cat = document.getElementById('sCat').value;
+        const desc = document.getElementById('sDesc').value.trim();
+        const editId = document.getElementById('editId').value;
+
+        if(!name || !phoneInput) {
+            showStatus("নাম ও নাম্বার দিন!", "error");
+            return;
+        }
+
+        const phoneArray = phoneInput.split(',').map(p => p.trim()).filter(p => p !== "");
+
+        const supplierData = {
+            id: editId ? Number(editId) : Date.now(),
+            name: name,
+            phone: phoneArray,
+            cat: cat,
+            desc: desc,
+            image: currentBase64
+        };
+
+        const tx = db.transaction("suppliers", "readwrite");
+        const store = tx.objectStore("suppliers");
+        store.put(supplierData).onsuccess = () => {
+            showStatus(editId ? "আপডেট সফল হয়েছে!" : "সফলভাবে সেভ হয়েছে!", "success");
+            resetForm();
+            displaySuppliers();
+        };
+    }
+
+    // ডিসপ্লে ফাংশন (পুরানো লজিক ঠিক রেখে শুধু নতুন ডিজাইন যোগ করা হয়েছে)
+    function displaySuppliers() {
+        const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+        const tx = db.transaction("suppliers", "readonly");
+        const store = tx.objectStore("suppliers");
+        
+        store.getAll().onsuccess = e => {
+            const list = document.getElementById('supplierList');
+            const allSuppliers = e.target.result;
+            
+            const filteredSuppliers = allSuppliers.filter(s => {
+                const nameMatch = s.name.toLowerCase().includes(searchTerm);
+                const catMatch = s.cat.toLowerCase().includes(searchTerm);
+                const descMatch = (s.desc || "").toLowerCase().includes(searchTerm);
+                const phoneMatch = s.phone.some(num => num.includes(searchTerm));
+                return nameMatch || catMatch || descMatch || phoneMatch;
+            });
+
+            list.innerHTML = `<h3>ফলাফল (${filteredSuppliers.length}):</h3>`;
+            
+            filteredSuppliers.reverse().forEach(s => {
+                let phoneHtml = '';
+                const phones = Array.isArray(s.phone) ? s.phone : [s.phone];
+                
+                phones.forEach(num => {
+                    let waPhone = num.replace(/\D/g, '');
+                    if(!waPhone.startsWith('88')) waPhone = '88' + waPhone;
+
+                    phoneHtml += `
+                    <div class="phone-item">
+                        <a href="tel:${num}" class="call-link">📞 ${num}</a>
+                        <a href="https://wa.me/${waPhone}" target="_blank" class="wa-link">WA</a>
+                    </div>`;
+                });
+
+                const displayImg = s.image ? s.image : 'https://via.placeholder.com/60';
+
+                list.innerHTML += `
+                <div class="supplier-card">
+                    <div class="card-main">
+                        <img src="${displayImg}" class="sup-list-img">
+                        <div class="supplier-info">
+                            <b>${s.name}</b>
+                            <small>ক্যাটাগরি: ${s.cat}</small>
+                            <div class="phone-list">${phoneHtml}</div>
+                        </div>
+                    </div>
+                    <div class="card-actions">
+                        <button class="info-btn" onclick="viewDetails(${s.id})">আইটেম</button>
+                        <button class="edit-btn" onclick="editSupplier(${s.id})">এডিট</button>
+                        <button class="delete-btn" onclick="deleteSupplier(${s.id})">মুছুন</button>
+                    </div>
+                </div>`;
+            });
+        };
+    }
+
+    function viewDetails(id) {
+        const tx = db.transaction("suppliers", "readonly");
+        const store = tx.objectStore("suppliers");
+        store.get(id).onsuccess = e => {
+            const s = e.target.result;
+            document.getElementById('modalName').innerText = s.name;
+            document.getElementById('modalBody').innerText = s.desc || "কোনো তথ্য লেখা নেই।";
+            document.getElementById('modalSupImg').src = s.image || 'https://via.placeholder.com/80';
+            document.getElementById('detailModal').style.display = "flex";
+        };
+    }
+
+    function closeModal() {
+        document.getElementById('detailModal').style.display = "none";
+    }
+
+    function editSupplier(id) {
+        const tx = db.transaction("suppliers", "readonly");
+        const store = tx.objectStore("suppliers");
+        store.get(id).onsuccess = e => {
+            const s = e.target.result;
+            document.getElementById('sName').value = s.name;
+            document.getElementById('sPhone').value = Array.isArray(s.phone) ? s.phone.join(', ') : s.phone;
+            document.getElementById('sCat').value = s.cat;
+            document.getElementById('sDesc').value = s.desc || "";
+            document.getElementById('editId').value = s.id;
+            currentBase64 = s.image || "";
+            document.getElementById('imgBox').innerHTML = s.image ? `<img src="${s.image}">` : '<span>📷 সাপ্লায়ারের ছবি তুলুন</span>';
+
+            document.getElementById('formTitle').innerText = "সাপ্লায়ার আপডেট করুন";
+            document.getElementById('saveBtn').innerText = "আপডেট করুন";
+            document.getElementById('saveBtn').classList.add('btn-update');
+            document.getElementById('cancelBtn').style.display = "block";
+            window.scrollTo(0,0);
+        };
+    }
+
+    function resetForm() {
+        document.getElementById('sName').value = "";
+        document.getElementById('sPhone').value = "";
+        document.getElementById('sDesc').value = "";
+        document.getElementById('editId').value = "";
+        currentBase64 = "";
+        document.getElementById('imgBox').innerHTML = '<span>📷 সাপ্লায়ারের ছবি তুলুন</span>';
+        document.getElementById('formTitle').innerText = "নতুন সাপ্লায়ার যোগ করুন";
+        document.getElementById('saveBtn').innerText = "সাপ্লায়ার সেভ করুন";
+        document.getElementById('saveBtn').classList.remove('btn-update');
+        document.getElementById('cancelBtn').style.display = "none";
+    }
+
+    function deleteSupplier(id) {
+        if(!confirm("মুছে ফেলতে চান?")) return;
+        const tx = db.transaction("suppliers", "readwrite");
+        tx.objectStore("suppliers").delete(id).onsuccess = () => {
+            showStatus("মুছে ফেলা হয়েছে!", "success");
+            displaySuppliers();
+        };
+    }
+
+    window.onclick = function(event) {
+        const modal = document.getElementById('detailModal');
+        if (event.target == modal) closeModal();
+    }
+</script>
+</body>
+</html>

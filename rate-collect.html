@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>স্মার্ট এস্টিমেট জেনারেটর - Supplier Filter</title>
+    <style>
+        :root { --primary: #007bff; --success: #28a745; --bg: #121212; --card-bg: #1e1e1e; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: white; padding: 10px; margin: 0; padding-bottom: 110px; }
+        
+        .filter-section { background: var(--card-bg); padding: 10px; border-radius: 12px; margin-bottom: 15px; border: 1px solid #333; }
+        label { display: block; font-size: 12px; color: #aaa; margin-bottom: 5px; margin-left: 5px; }
+        
+        /* সাপ্লায়ার ড্রপডাউন */
+        .supplier-select { width: 100%; padding: 10px; background: #2d2d2d; color: white; border: 1px solid #444; border-radius: 8px; outline: none; margin-bottom: 10px; font-size: 14px; }
+
+        /* ক্যাটাগরি ট্যাব */
+        .category-scroll { display: flex; overflow-x: auto; gap: 8px; scrollbar-width: none; padding-bottom: 5px; }
+        .cat-tab { background: #2d2d2d; padding: 7px 15px; border-radius: 15px; border: 1px solid #444; cursor: pointer; white-space: nowrap; font-size: 13px; color: #bbb; }
+        .cat-tab.active { background: var(--primary); color: white; border-color: var(--primary); }
+
+        /* প্রোডাক্ট লিস্ট */
+        .product-grid { display: grid; gap: 10px; }
+        .product-card { background: var(--card-bg); padding: 10px; border-radius: 12px; display: flex; align-items: center; gap: 12px; border: 1px solid #333; cursor: pointer; position: relative; transition: 0.2s; }
+        .product-card.selected { border-color: var(--success); background: #1a2e1a; }
+        .product-card img { width: 60px; height: 60px; object-fit: cover; border-radius: 8px; background: #333; }
+        .info { flex-grow: 1; overflow: hidden; }
+        .info h4 { margin: 0; font-size: 14px; color: #efefef; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .info small { color: #888; font-size: 11px; }
+        
+        .check-mark { position: absolute; right: 10px; top: 10px; color: var(--success); display: none; font-size: 18px; }
+        .product-card.selected .check-mark { display: block; }
+
+        .bottom-bar { position: fixed; bottom: 0; left: 0; width: 100%; background: var(--card-bg); padding: 15px; border-top: 1px solid #333; text-align: center; z-index: 1000; box-shadow: 0 -5px 15px rgba(0,0,0,0.3); }
+        .gen-btn { background: var(--success); color: white; border: none; padding: 15px; border-radius: 10px; font-size: 16px; font-weight: bold; width: 90%; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<div class="filter-section">
+    <label>সাপ্লায়ার ফিল্টার:</label>
+    <select id="supplierFilter" class="supplier-select" onchange="filterSupplier(this.value)">
+        <option value="সব">সব সাপ্লায়ার</option>
+    </select>
+
+    <label>ক্যাটাগরি ফিল্টার:</label>
+    <div class="category-scroll" id="catTabs">
+        <div class="cat-tab active" onclick="filterCat('সব', this)">সব</div>
+        <div class="cat-tab" onclick="filterCat('মুদি', this)">মুদি মাল</div>
+        <div class="cat-tab" onclick="filterCat('ইলেকট্রিক', this)">ইলেকট্রিক</div>
+        <div class="cat-tab" onclick="filterCat('কসমেটিকস', this)">কসমেটিকস</div>
+        <div class="cat-tab" onclick="filterCat('অন্যান্য', this)">অন্যান্য</div>
+    </div>
+</div>
+
+<div id="itemList" class="product-grid"></div>
+
+<div class="bottom-bar">
+    <button class="gen-btn" onclick="generateSupplierFile()">WhatsApp এস্টিমেট ফাইল তৈরি করুন (<span id="count">০</span>)</button>
+</div>
+
+<script src="config.js"></script>
+<script>
+    let db, allProducts = [], selectedItems = {}, selectedCat = "সব", selectedSupplier = "সব";
+
+    openDB(function(database) {
+        db = database;
+        loadData();
+    });
+
+    function loadData() {
+        const tx = db.transaction(["products", "suppliers"], "readonly");
+        
+        // সাপ্লায়ার লিস্ট লোড করা ড্রপডাউনের জন্য
+        tx.objectStore("suppliers").getAll().onsuccess = e => {
+            const select = document.getElementById('supplierFilter');
+            e.target.result.forEach(s => {
+                const opt = document.createElement('option');
+                opt.value = s.name;
+                opt.textContent = s.name;
+                select.appendChild(opt);
+            });
+        };
+
+        // প্রোডাক্ট লোড করা
+        tx.objectStore("products").getAll().onsuccess = e => {
+            allProducts = e.target.result;
+            renderItems();
+        };
+    }
+
+    function renderItems() {
+        const listDiv = document.getElementById('itemList');
+        listDiv.innerHTML = '';
+        
+        // ডাবল ফিল্টারিং লজিক (Category + Supplier)
+        let filtered = allProducts.filter(p => {
+            const catMatch = (selectedCat === "সব" || p.category === selectedCat);
+            const supplierMatch = (selectedSupplier === "সব" || p.supplier === selectedSupplier);
+            return catMatch && supplierMatch;
+        });
+
+        if(filtered.length === 0) {
+            listDiv.innerHTML = '<p style="text-align:center; color:#666; margin-top:20px;">কোনো প্রোডাক্ট পাওয়া যায়নি</p>';
+            return;
+        }
+
+        filtered.forEach(p => {
+            const isSelected = selectedItems[p.id] ? 'selected' : '';
+            listDiv.innerHTML += `
+                <div class="product-card ${isSelected}" onclick="toggleItem(${p.id})">
+                    <img src="${p.image || ''}">
+                    <div class="info">
+                        <h4>${p.name}</h4>
+                        <small>সাপ্লায়ার: ${p.supplier} | ${p.category}</small>
+                    </div>
+                    <span class="check-mark">✔</span>
+                </div>`;
+        });
+    }
+
+    function toggleItem(id) {
+        if (selectedItems[id]) {
+            delete selectedItems[id];
+        } else {
+            const p = allProducts.find(x => x.id == id);
+            selectedItems[id] = { name: p.name, image: p.image };
+        }
+        document.getElementById('count').innerText = Object.keys(selectedItems).length;
+        renderItems();
+    }
+
+    function filterCat(cat, el) {
+        selectedCat = cat;
+        document.querySelectorAll('.cat-tab').forEach(t => t.classList.remove('active'));
+        el.classList.add('active');
+        renderItems();
+    }
+
+    function filterSupplier(val) {
+        selectedSupplier = val;
+        renderItems();
+    }
+
+    function generateSupplierFile() {
+        const items = Object.values(selectedItems);
+        if (items.length === 0) return alert("প্রোডাক্ট সিলেক্ট করুন!");
+
+        let today = new Date().toISOString().split('T')[0];
+        let rows = "";
+        items.forEach(item => {
+            rows += `
+            <div class="prod-row" style="display:flex; align-items:center; border-bottom:1px solid #eee; padding:12px; gap:15px;">
+                <img src="${item.image}" onclick="zoomImg(this.src)" style="width:70px; height:70px; border-radius:8px; object-fit:cover;">
+                <div style="flex-grow:1;">
+                    <h3 class="p-name" style="margin:0; font-size:15px; color:#333;">${item.name}</h3>
+                    <input type="number" class="p-rate" placeholder="রেট দিন" style="width:100%; margin-top:8px; padding:10px; border:1px solid #ccc; border-radius:5px;">
+                </div>
+            </div>`;
+        });
+
+        const fileContent = `
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>এস্টিমেট লিস্ট</title>
+            <style>
+                body { font-family: sans-serif; background: #f0f2f5; margin: 0; padding: 15px; display:none; }
+                .container { max-width: 500px; margin: auto; background: white; border-radius: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); overflow: hidden; }
+                .header { background: #075E54; color: white; padding: 20px; text-align: center; }
+                .btn-whatsapp { background: #25D366; color: white; border: none; padding: 18px; width: 100%; font-size: 16px; font-weight: bold; cursor: pointer; }
+                #zoomModal { display:none; position:fixed; z-index:999; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.9); justify-content:center; align-items:center; }
+                #zoomModal img { max-width: 90%; max-height: 80%; border-radius: 10px; }
+            </style>
+        </head>
+        <body>
+            <div id="mainUI" class="container">
+                <div class="header">
+                    <h2 style="margin:0;">মালের রেট লিস্ট</h2>
+                    <p style="margin:5px 0 0 0; font-size:12px; color:#dcf8c6;">রেট বসিয়ে নিচের বাটনে ক্লিক করুন</p>
+                </div>
+                <div id="itemsContainer">${rows}</div>
+                <button class="btn-whatsapp" onclick="sendToWhatsApp()">সেভ এবং হোয়াটসঅ্যাপে পাঠান</button>
+            </div>
+            <div id="zoomModal" onclick="this.style.display='none'"><img id="zoomedImg"></div>
+
+            <script>
+                const creationDate = "${today}";
+                const todayDate = new Date().toISOString().split('T')[0];
+                if(todayDate !== creationDate) {
+                    document.body.innerHTML = "<div style='text-align:center; padding:50px; color:red;'><h2>🚫 মেয়াদ শেষ!</h2><p>এই ফাইলটি শুধুমাত্র আজকের জন্য ছিল।</p></div>";
+                }
+                document.body.style.display = "block";
+
+                function zoomImg(src) {
+                    document.getElementById('zoomedImg').src = src;
+                    document.getElementById('zoomModal').style.display = 'flex';
+                }
+
+                function sendToWhatsApp() {
+                    let rows = document.querySelectorAll('.prod-row');
+                    let message = "📦 *নতুন এস্টিমেট লিস্ট*\\n----------------------\\n";
+                    let count = 0;
+                    rows.forEach(row => {
+                        let name = row.querySelector('.p-name').innerText;
+                        let rate = row.querySelector('.p-rate').value;
+                        if(rate) {
+                            message += "✅ " + name + ": " + rate + " ৳\\n";
+                            count++;
+                        }
+                    });
+                    if(count === 0) return alert("অন্তত একটি রেট দিন!");
+                    message += "----------------------\\n*মোট আইটেম:* " + count;
+                    const waUrl = "https://wa.me/8801407281473?text=" + encodeURIComponent(message);
+                    window.open(waUrl, '_blank');
+                }
+            <\/script>
+        </body>
+        </html>`;
+
+        const blob = new Blob([fileContent], { type: 'text/html' });
+        const fileName = "Estimate_" + today + ".html";
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = fileName;
+        link.click();
+        alert("সাপ্লায়ার ফিল্টারসহ ফাইল তৈরি হয়েছে!");
+    }
+</script>
+</body>
+</html>

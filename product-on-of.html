@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>স্টক কন্ট্রোল - V16 Dynamic Groups</title>
+    <style>
+        :root { --primary: #007bff; --success: #28a745; --danger: #dc3545; --bg: #121212; --card-bg: #1e1e1e; }
+        body { font-family: 'Segoe UI', sans-serif; background-color: var(--bg); color: white; padding: 15px; }
+        
+        .header { text-align: center; margin-bottom: 20px; }
+        .search-box { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #444; background: var(--card-bg); color: white; margin-bottom: 15px; box-sizing: border-box; }
+        
+        .stock-item { 
+            background: var(--card-bg); padding: 12px; border-radius: 12px; 
+            display: flex; align-items: center; justify-content: space-between; 
+            margin-bottom: 10px; border: 1px solid #333; 
+        }
+        .info { display: flex; align-items: center; gap: 10px; flex: 1; }
+        .info img { width: 45px; height: 45px; border-radius: 5px; object-fit: cover; }
+        .info h4 { margin: 0; font-size: 15px; }
+        .group-text { font-size: 11px; color: #888; display: block; margin-top: 2px; }
+        
+        /* Toggle Switch Style */
+        .switch { position: relative; display: inline-block; width: 60px; height: 30px; flex-shrink: 0; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #444; transition: .4s; border-radius: 34px; }
+        .slider:before { position: absolute; content: ""; height: 22px; width: 22px; left: 4px; bottom: 4px; background-color: white; transition: .4s; border-radius: 50%; }
+        input:checked + .slider { background-color: var(--success); }
+        input:checked + .slider:before { transform: translateX(30px); }
+        
+        .status-area { text-align: right; min-width: 100px; }
+        .status-text { font-size: 11px; font-weight: bold; margin-bottom: 4px; display: block; }
+        .text-on { color: var(--success); }
+        .text-off { color: var(--danger); }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h2>স্টক ম্যানেজমেন্ট</h2>
+    <p style="color: #aaa; font-size: 13px;">যেগুলো 'অফ' করবেন সেগুলো অর্ডার পেজে দেখাবে না।</p>
+</div>
+
+<input type="text" id="stockSearch" class="search-box" placeholder="নাম বা গ্রুপ লিখে খুঁজুন..." onkeyup="renderStockList()">
+
+<div id="stockList"></div>
+
+<script src="config.js"></script>
+<script>
+    let db, allProducts = [];
+
+    openDB(function(database) {
+        db = database;
+        loadProducts();
+    });
+
+    function loadProducts() {
+        const tx = db.transaction("products", "readonly");
+        tx.objectStore("products").getAll().onsuccess = e => {
+            allProducts = e.target.result;
+            renderStockList();
+        };
+    }
+
+    function renderStockList() {
+        const listDiv = document.getElementById('stockList');
+        const term = document.getElementById('stockSearch').value.toLowerCase();
+        listDiv.innerHTML = '';
+
+        const filtered = allProducts.filter(p => {
+            const nameMatch = p.name.toLowerCase().includes(term);
+            const catStr = Array.isArray(p.category) ? p.category.join(' ') : (p.category || '');
+            const catMatch = catStr.toLowerCase().includes(term);
+            return nameMatch || catMatch;
+        });
+
+        filtered.reverse().forEach(p => {
+            const isAvailable = p.status !== 'inactive';
+            const categories = Array.isArray(p.category) ? p.category.join(', ') : (p.category || 'কোনো গ্রুপ নেই');
+            
+            // থাম্বনেইল ইমেজ
+            let displayImg = "https://via.placeholder.com/45";
+            if(p.images && p.images.length > 0) displayImg = p.images[0];
+            else if(p.image) displayImg = p.image;
+
+            const itemDiv = document.createElement('div');
+            itemDiv.className = 'stock-item';
+            itemDiv.innerHTML = `
+                <div class="info">
+                    <img src="${displayImg}">
+                    <div>
+                        <h4>${p.name}</h4>
+                        <span class="group-text">📦 ${categories}</span>
+                    </div>
+                </div>
+                <div class="status-area">
+                    <span class="status-text ${isAvailable ? 'text-on' : 'text-off'}">
+                        ${isAvailable ? 'স্টক আছে' : 'স্টক নেই'}
+                    </span>
+                    <label class="switch">
+                        <input type="checkbox" ${isAvailable ? 'checked' : ''} onchange="toggleStock(${p.id}, this.checked)">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+            `;
+            listDiv.appendChild(itemDiv);
+        });
+    }
+
+    function toggleStock(id, isChecked) {
+        const status = isChecked ? 'active' : 'inactive';
+        const tx = db.transaction("products", "readwrite");
+        const store = tx.objectStore("products");
+        
+        store.get(id).onsuccess = e => {
+            const data = e.target.result;
+            data.status = status;
+            store.put(data).onsuccess = () => {
+                // ডাটাবেস আপডেট হলে লোকাল অ্যারেও আপডেট করি যাতে রেন্ডার ঠিক থাকে
+                allProducts = allProducts.map(p => p.id === id ? data : p);
+                renderStockList();
+            };
+        };
+    }
+</script>
+</body>
+</html>

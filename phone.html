@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>WhatsApp Contact Saver</title>
+
+<style>
+
+body{
+    font-family: Arial, sans-serif;
+    background:#f2f2f2;
+    padding:20px;
+}
+
+.container{
+    max-width:500px;
+    margin:auto;
+    background:white;
+    padding:20px;
+    border-radius:10px;
+    box-shadow:0 0 10px rgba(0,0,0,0.1);
+}
+
+h2{
+    text-align:center;
+    color:#128C7E;
+}
+
+input{
+    width:100%;
+    padding:12px;
+    margin-top:10px;
+    border:1px solid #ccc;
+    border-radius:6px;
+    font-size:16px;
+    box-sizing:border-box;
+}
+
+button{
+    padding:10px 14px;
+    border:none;
+    border-radius:6px;
+    cursor:pointer;
+    margin-top:10px;
+    font-size:14px;
+}
+
+.saveBtn{
+    width:100%;
+    background:#25D366;
+    color:white;
+}
+
+.contact{
+    border:1px solid #ddd;
+    border-radius:8px;
+    padding:12px;
+    margin-top:12px;
+    background:#fff;
+}
+
+.name{
+    font-size:18px;
+    font-weight:bold;
+}
+
+.number{
+    margin-top:5px;
+    color:gray;
+}
+
+.actions{
+    margin-top:10px;
+}
+
+.msgBtn{
+    background:#25D366;
+    color:white;
+}
+
+.editBtn{
+    background:#3498db;
+    color:white;
+}
+
+.deleteBtn{
+    background:red;
+    color:white;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h2>WhatsApp Contact Saver</h2>
+
+<input type="text" id="name" placeholder="নাম লিখুন">
+
+<input type="text" id="number" placeholder="01XXXXXXXXX">
+
+<button class="saveBtn" onclick="saveContact()">
+Save Contact
+</button>
+
+<div id="contactList"></div>
+
+</div>
+
+<script>
+
+let contacts = JSON.parse(localStorage.getItem("contacts")) || [];
+
+let editIndex = -1;
+
+function displayContacts(){
+
+    let list = document.getElementById("contactList");
+
+    list.innerHTML = "";
+
+    contacts.forEach((contact,index)=>{
+
+        list.innerHTML += `
+
+        <div class="contact">
+
+            <div class="name">${contact.name}</div>
+
+            <div class="number">${contact.number}</div>
+
+            <div class="actions">
+
+                <button class="msgBtn"
+                onclick="openWhatsApp('${contact.number}')">
+                WhatsApp
+                </button>
+
+                <button class="editBtn"
+                onclick="editContact(${index})">
+                Edit
+                </button>
+
+                <button class="deleteBtn"
+                onclick="deleteContact(${index})">
+                Delete
+                </button>
+
+            </div>
+
+        </div>
+
+        `;
+    });
+
+}
+
+function saveContact(){
+
+    let name = document.getElementById("name").value.trim();
+
+    let number = document.getElementById("number").value.trim();
+
+    if(name=="" || number==""){
+
+        alert("সব তথ্য দিন");
+        return;
+
+    }
+
+    if(!number.startsWith("01")){
+
+        alert("নাম্বার অবশ্যই 01 দিয়ে শুরু হতে হবে");
+        return;
+
+    }
+
+    if(number.length != 11){
+
+        alert("সঠিক ১১ ডিজিট নাম্বার দিন");
+        return;
+
+    }
+
+    if(editIndex === -1){
+
+        contacts.push({
+            name:name,
+            number:number
+        });
+
+    }else{
+
+        contacts[editIndex] = {
+            name:name,
+            number:number
+        };
+
+        editIndex = -1;
+    }
+
+    localStorage.setItem("contacts", JSON.stringify(contacts));
+
+    document.getElementById("name").value = "";
+
+    document.getElementById("number").value = "";
+
+    displayContacts();
+}
+
+function openWhatsApp(number){
+
+    let finalNumber = "88" + number;
+
+    window.open(
+        `https://wa.me/${finalNumber}`,
+        '_blank'
+    );
+
+}
+
+function deleteContact(index){
+
+    contacts.splice(index,1);
+
+    localStorage.setItem("contacts", JSON.stringify(contacts));
+
+    displayContacts();
+
+}
+
+function editContact(index){
+
+    document.getElementById("name").value =
+    contacts[index].name;
+
+    document.getElementById("number").value =
+    contacts[index].number;
+
+    editIndex = index;
+
+}
+
+displayContacts();
+
+</script>
+
+</body>
+</html>

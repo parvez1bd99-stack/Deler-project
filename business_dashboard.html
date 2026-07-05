@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>মাস্টার বিজনেস ড্যাশবোর্ড - V21</title>
+    <style>
+        :root { --primary: #007bff; --success: #28a745; --warning: #ffc107; --danger: #ff4d4d; --bg: #121212; --card: #1e1e1e; --info: #17a2b8; --purple: #a55eea; --orange: #ff9800; --teal: #008080; }
+        body { font-family: 'Segoe UI', sans-serif; background-color: var(--bg); color: white; padding: 15px; margin: 0; }
+        .container { max-width: 900px; margin: auto; }
+        
+        .header { background: linear-gradient(135deg, #1e1e1e 0%, #111 100%); padding: 20px; border-radius: 20px; border: 1px solid #333; margin-bottom: 25px; text-align: center; }
+        .header h2 { margin: 0; color: var(--warning); letter-spacing: 1px; }
+
+        .filter-box { background: var(--card); padding: 15px; border-radius: 15px; border: 1px solid #333; margin-bottom: 20px; }
+        .filter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 5px; }
+        input[type="date"] { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #444; background: #2d2d2d; color: white; outline: none; box-sizing: border-box; font-size: 14px; }
+
+        .section-title { text-align: left; margin: 25px 0 10px 5px; font-size: 14px; color: #888; border-left: 4px solid var(--primary); padding-left: 10px; text-transform: uppercase; }
+
+        .master-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+        .stat-card { background: var(--card); padding: 15px; border-radius: 15px; border: 1px solid #333; text-align: center; border-bottom: 4px solid #333; }
+        .stat-card h3 { margin: 0; font-size: 10px; color: #aaa; text-transform: uppercase; }
+        .stat-card b { font-size: 16px; display: block; margin-top: 8px; }
+        
+        /* কার্ড বর্ডার কালার */
+        .bg-sales { border-bottom-color: var(--primary); }
+        .bg-profit { border-bottom-color: var(--success); }
+        .bg-cash { border-bottom-color: var(--info); }
+        .bg-capital { border-bottom-color: #00bcd4; }
+        .bg-expense { border-bottom-color: var(--danger); }
+        .bg-personal { border-bottom-color: var(--orange); }
+        .bg-stock { border-bottom-color: var(--warning); }
+        .bg-teal { border-bottom-color: var(--teal); }
+
+        .analysis-grid { display: grid; grid-template-columns: 1fr; gap: 15px; margin-top: 20px; }
+        .analysis-card { background: #1e1e1e; padding: 15px; border-radius: 15px; border: 1px solid #333; }
+        .analysis-card h4 { margin: 0 0 10px 0; font-size: 13px; color: var(--info); border-bottom: 1px solid #333; padding-bottom: 5px; }
+        
+        .list-item { display: flex; justify-content: space-between; font-size: 13px; padding: 8px 0; border-bottom: 1px solid #252525; }
+        
+        /* অ্যাসেট সেকশন ডিজাইন */
+        .asset-box { background: #1a2634; padding: 20px; border-radius: 15px; margin-top: 20px; border: 2px solid #004d40; }
+        .asset-row { display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 15px; border-bottom: 1px solid #253a35; padding-bottom: 5px; }
+        .asset-total { display: flex; justify-content: space-between; margin-top: 15px; font-size: 22px; font-weight: bold; color: #00ff88; border-top: 2px solid #00ff88; padding-top: 10px; }
+
+        .btn-refresh { width: 100%; padding: 12px; background: var(--primary); color: white; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+
+        @media (min-width: 600px) { .analysis-grid { grid-template-columns: 1fr 1fr 1fr; } }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h2>📊 মাস্টার বিজনেস ড্যাশবোর্ড</h2>
+        <p style="font-size: 11px; color: #666; margin-top: 5px;">ব্যবসায়িক সম্পদ ও ক্যাশ-ফ্লো বিশ্লেষণ</p>
+    </div>
+
+    <div class="filter-box">
+        <div class="filter-grid">
+            <input type="date" id="startDate" onchange="loadDashboard()">
+            <input type="date" id="endDate" onchange="loadDashboard()">
+        </div>
+        <button class="btn-refresh" onclick="resetDates()">সকল সময়ের রিপোর্ট</button>
+    </div>
+
+    <!-- নিট সম্পদ সেকশন (সবচেয়ে গুরুত্বপূর্ণ) -->
+    <div class="section-title">ব্যবসায়িক নিট সম্পদ (Current Assets)</div>
+    <div class="asset-box">
+        <div class="asset-row">
+            <span>ড্রয়ারে ক্যাশ টাকা:</span>
+            <b id="astCash">০ ৳</b>
+        </div>
+        <div class="asset-row">
+            <span>মার্কেটে পাওনা (বাকি):</span>
+            <b id="astDue" style="color:var(--danger)">০ ৳</b>
+        </div>
+        <div class="asset-row">
+            <span>স্টকে থাকা মালের দাম (কেনা দাম):</span>
+            <b id="astStock">০ ৳</b>
+        </div>
+        <div class="asset-total">
+            <span>মোট নিট সম্পদ:</span>
+            <b id="astTotal">০ ৳</b>
+        </div>
+        <p style="font-size:10px; color:#888; margin-top:10px; text-align:center;">*(ব্যবসায়িক সম্পদের বর্তমান বাজার মূল্য)</p>
+    </div>
+
+    <div class="section-title">পারফরম্যান্স ওভারভিউ</div>
+    <div class="master-grid">
+        <div class="stat-card bg-sales"><h3>মোট বিক্রি</h3><b id="mTotalSales">০ ৳</b></div>
+        <div class="stat-card bg-profit"><h3>বিক্রয় লাভ</h3><b id="mTotalProfit">০ ৳</b></div>
+        <div class="stat-card bg-cash"><h3>মার্কেট আদায়</h3><b id="mTotalPaid">০ ৳</b></div>
+        <div class="stat-card bg-capital"><h3>পুঁজি বিনিয়োগ</h3><b id="mCapital">০ ৳</b></div>
+        <div class="stat-card bg-expense"><h3>ব্যবসায়িক খরচ</h3><b id="mTotalExp">০ ৳</b></div>
+        <div class="stat-card bg-personal"><h3>ব্যক্তিগত উত্তোলন</h3><b id="mPersonalDraw">০ ৳</b></div>
+    </div>
+
+    <div class="analysis-grid">
+        <div class="analysis-card">
+            <h4>🏆 সেরা ৩ কাস্টমার</h4>
+            <div id="topCustomers"></div>
+        </div>
+        <div class="analysis-card">
+            <h4>📦 টপ ৩ পণ্য</h4>
+            <div id="topProducts"></div>
+        </div>
+        <div class="analysis-card">
+            <h4>💸 প্রধান খরচসমূহ</h4>
+            <div id="topExpenses"></div>
+        </div>
+    </div>
+
+    <div class="summary-footer">
+        <div class="footer-row"><span>নিট প্রফিট (লাভ - ব্যবসায়িক খরচ):</span><b id="mNetProfit">০ ৳</b></div>
+        <div class="footer-row"><span>স্টকের সম্ভাব্য বিক্রয় মূল্য:</span><b id="mStockSell" style="color:var(--purple)">০ ৳</b></div>
+    </div>
+</div>
+
+<script src="config.js"></script>
+
+<script>
+    let db;
+    openDB(function(database) { db = database; loadDashboard(); });
+
+    async function loadDashboard() {
+        const tx = db.transaction(["orders", "payments", "expenses", "products"], "readonly");
+        const orders = await new Promise(res => tx.objectStore("orders").getAll().onsuccess = e => res(e.target.result));
+        const payments = await new Promise(res => tx.objectStore("payments").getAll().onsuccess = e => res(e.target.result));
+        const expenses = await new Promise(res => tx.objectStore("expenses").getAll().onsuccess = e => res(e.target.result));
+        const products = await new Promise(res => tx.objectStore("products").getAll().onsuccess = e => res(e.target.result));
+
+        const start = document.getElementById('startDate').value;
+        const end = document.getElementById('endDate').value;
+
+        let totalSales = 0, totalProfit = 0, totalPaid = 0, totalBizExp = 0, totalPersonalDraw = 0, totalCapital = 0, overallBill = 0, overallPaid = 0;
+        let customerStats = {}, productStats = {}, expenseStats = {};
+
+        // ১. অর্ডার বিশ্লেষণ
+        orders.forEach(o => {
+            const oDate = new Date(o.id).toISOString().split('T')[0];
+            if ((!start || oDate >= start) && (!end || oDate <= end)) {
+                totalSales += o.total;
+                totalProfit += (o.total - (o.costTotal || 0));
+                customerStats[o.customer] = (customerStats[o.customer] || 0) + o.total;
+                o.items.forEach(item => {
+                    productStats[item.name] = (productStats[item.name] || 0) + item.qty;
+                });
+            }
+            overallBill += o.total;
+        });
+
+        // ২. কালেকশন বিশ্লেষণ
+        payments.forEach(p => {
+            const pDate = new Date(p.id).toISOString().split('T')[0];
+            if ((!start || pDate >= start) && (!end || pDate <= end)) totalPaid += p.amount;
+            overallPaid += p.amount;
+        });
+
+        // ৩. ক্যাশ-ফ্লো বিশ্লেষণ
+        expenses.forEach(ex => {
+            if ((!start || ex.date >= start) && (!end || ex.date <= end)) {
+                if (ex.type === 'in') totalCapital += ex.amount;
+                else if (ex.type === 'biz_out') {
+                    totalBizExp += ex.amount;
+                    expenseStats[ex.reason] = (expenseStats[ex.reason] || 0) + ex.amount;
+                } else if (ex.type === 'pers_out') {
+                    totalPersonalDraw += ex.amount;
+                }
+            }
+        });
+
+        // ৪. ইনভেন্টরি বিশ্লেষণ
+        let stockCost = 0, stockSellValue = 0;
+        products.forEach(p => {
+            const s = parseFloat(p.stock) || 0;
+            stockCost += (s * (parseFloat(p.cost) || 0));
+            stockSellValue += (s * (parseFloat(p.sell) || 0));
+        });
+
+        // ৫. সেরা তালিকা রেন্ডার
+        renderTopList('topCustomers', customerStats, '৳');
+        renderTopList('topProducts', productStats, 'পিস');
+        renderTopList('topExpenses', expenseStats, '৳');
+
+        // ক্যালকুলেশন
+        const netCash = (overallPaid + totalCapital) - (totalBizExp + totalPersonalDraw); // ড্রয়ারে থাকা ক্যাশ
+        const totalDue = overallBill - overallPaid; // মার্কেটে পাওনা
+        const netBusinessAsset = netCash + totalDue + stockCost; // নিট সম্পদ
+
+        // ৬. ডাটা দেখানো
+        document.getElementById('astCash').innerText = netCash.toLocaleString() + " ৳";
+        document.getElementById('astDue').innerText = totalDue.toLocaleString() + " ৳";
+        document.getElementById('astStock').innerText = stockCost.toLocaleString() + " ৳";
+        document.getElementById('astTotal').innerText = netBusinessAsset.toLocaleString() + " ৳";
+
+        document.getElementById('mTotalSales').innerText = totalSales.toLocaleString() + " ৳";
+        document.getElementById('mTotalProfit').innerText = totalProfit.toLocaleString() + " ৳";
+        document.getElementById('mTotalPaid').innerText = totalPaid.toLocaleString() + " ৳";
+        document.getElementById('mTotalExp').innerText = totalBizExp.toLocaleString() + " ৳";
+        document.getElementById('mPersonalDraw').innerText = totalPersonalDraw.toLocaleString() + " ৳";
+        document.getElementById('mCapital').innerText = totalCapital.toLocaleString() + " ৳";
+        document.getElementById('mStockSell').innerText = stockSellValue.toLocaleString() + " ৳";
+        document.getElementById('mNetProfit').innerText = (totalProfit - totalBizExp).toLocaleString() + " ৳";
+    }
+
+    function renderTopList(elementId, stats, unit) {
+        const sorted = Object.entries(stats).sort((a, b) => b[1] - a[1]).slice(0, 3);
+        const container = document.getElementById(elementId);
+        container.innerHTML = sorted.length ? '' : '<p style="color:#555;font-size:12px;">তথ্য নেই</p>';
+        sorted.forEach(([name, val]) => {
+            container.innerHTML += `<div class="list-item"><span>${name}</span><b>${val.toLocaleString()} ${unit}</b></div>`;
+        });
+    }
+
+    function resetDates() {
+        document.getElementById('startDate').value = '';
+        document.getElementById('endDate').value = '';
+        loadDashboard();
+    }
+</script>
+</body>
+</html>

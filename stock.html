@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>মাস্টার ইনভেন্টরি কন্ট্রোল - V19</title>
+    <style>
+        :root { --primary: #007bff; --success: #28a745; --warning: #ffc107; --danger: #ff4d4d; --bg: #121212; --card: #1e1e1e; --info: #17a2b8; --purple: #a55eea; }
+        body { font-family: 'Segoe UI', sans-serif; background-color: var(--bg); color: white; padding: 10px; margin: 0; }
+        .container { max-width: 800px; margin: auto; }
+        
+        /* ড্যাশবোর্ড কার্ড */
+        .master-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+        .stat-card { background: var(--card); padding: 12px; border-radius: 15px; border: 1px solid #333; text-align: center; border-bottom: 4px solid #333; }
+        .stat-card h3 { margin: 0; font-size: 10px; color: #aaa; text-transform: uppercase; }
+        .stat-card b { font-size: 16px; display: block; margin-top: 5px; }
+
+        .search-box { width: 100%; padding: 14px; border-radius: 12px; border: 1px solid #444; background: #2d2d2d; color: #00ff88; margin-bottom: 10px; outline: none; box-sizing: border-box; font-size: 16px; }
+
+        /* ফিল্টার বাটন */
+        .sort-tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 15px; scrollbar-width: none; }
+        .sort-btn { background: #2d2d2d; color: #bbb; border: 1px solid #444; padding: 8px 15px; border-radius: 20px; font-size: 12px; white-space: nowrap; cursor: pointer; transition: 0.3s; }
+        .sort-btn.active { background: var(--primary); color: white; border-color: var(--primary); font-weight: bold; }
+
+        /* প্রোডাক্ট কার্ড */
+        .stock-item { background: var(--card); padding: 15px; border-radius: 15px; margin-bottom: 15px; border: 1px solid #333; display: flex; flex-direction: column; gap: 12px; border-left: 5px solid var(--primary); }
+        .stock-item.out-of-stock { border-left-color: var(--danger); }
+        
+        .item-header { display: flex; justify-content: space-between; align-items: flex-start; }
+        .item-info h4 { margin: 0; font-size: 16px; color: #fff; }
+        .item-info small { color: #888; display: block; }
+        .item-note-display { font-size: 12px; color: #00ff88; background: #1a2634; padding: 5px 8px; border-radius: 5px; margin-top: 5px; border-left: 3px solid var(--success); }
+
+        /* ইনপুট গ্রিড (এডিট অপশন) */
+        .edit-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; background: #252525; padding: 12px; border-radius: 10px; border: 1px solid #333; }
+        .edit-group { display: flex; flex-direction: column; gap: 5px; }
+        .edit-group.full-width { grid-column: span 3; } /* নোটের জন্য পুরো জায়গা নেবে */
+        .edit-group label { font-size: 10px; color: #aaa; text-align: center; }
+        .edit-input { width: 100%; padding: 8px 5px; border-radius: 5px; border: 1px solid #444; background: #121212; color: #fff; text-align: center; font-weight: bold; font-size: 14px; outline: none; box-sizing: border-box; }
+        .edit-input:focus { border-color: var(--success); }
+        .note-input { text-align: left; font-weight: normal; font-size: 13px; padding: 10px; }
+
+        .btn-main-save { width: 100%; padding: 12px; background: var(--success); color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.3s; margin-top: 5px; }
+        .btn-main-save:active { transform: scale(0.98); }
+
+        .investment-tag { background: #1a2634; padding: 5px 10px; border-radius: 5px; font-size: 11px; color: #00ff88; border: 1px solid #0056b3; display: inline-block; margin-top: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2 style="text-align:center; color:var(--warning); margin-bottom:20px;">📦 ইনভেন্টরি মাস্টার কন্ট্রোল</h2>
+    
+    <div class="master-grid">
+        <div class="stat-card" style="border-color: var(--primary);"><h3>মোট স্টক</h3><b id="totalQty">০ টি</b></div>
+        <div class="stat-card" style="border-color: #00ff88;"><h3>মোট ইনভেস্ট</h3><b id="totalCost">০ ৳</b></div>
+        <div class="stat-card" style="border-color: var(--purple);"><h3>সেল ভ্যালু</h3><b id="totalSellValue">০ ৳</b></div>
+        <div class="stat-card" style="border-color: var(--warning);"><h3>সম্ভাব্য লাভ</h3><b id="totalProfit">০ ৳</b></div>
+    </div>
+
+    <input type="text" id="pSearch" class="search-box" placeholder="🔍 মাল বা সাপ্লায়ারের নাম লিখুন..." onkeyup="renderStock()">
+
+    <div class="sort-tabs">
+        <div class="sort-btn active" id="sort-default" onclick="changeSort('default')">সব (স্টক আগে)</div>
+        <div class="sort-btn" id="sort-high" onclick="changeSort('high')">বেশি স্টক উপরে</div>
+        <div class="sort-btn" id="sort-low" onclick="changeSort('low')">কম স্টক উপরে</div>
+        <div class="sort-btn" id="sort-alpha" onclick="changeSort('alpha')">নাম (A-Z)</div>
+    </div>
+
+    <div id="stockList">
+        <!-- প্রোডাক্ট ডাটা এখানে আসবে -->
+    </div>
+</div>
+
+<script src="config.js"></script>
+
+<script>
+    let db, allProducts = [], currentSort = 'default';
+
+    openDB(function(database) {
+        db = database;
+        loadStockData();
+    });
+
+    async function loadStockData() {
+        const tx = db.transaction("products", "readonly");
+        tx.objectStore("products").getAll().onsuccess = e => {
+            allProducts = e.target.result;
+            renderStock();
+        };
+    }
+
+    function changeSort(mode) {
+        currentSort = mode;
+        document.querySelectorAll('.sort-btn').forEach(btn => btn.classList.remove('active'));
+        document.getElementById('sort-' + mode).classList.add('active');
+        renderStock();
+    }
+
+    function renderStock() {
+        const listDiv = document.getElementById('stockList');
+        const searchTerm = document.getElementById('pSearch').value.toLowerCase();
+        listDiv.innerHTML = '';
+
+        let totalQty = 0, totalCost = 0, totalProfit = 0, totalSellValue = 0;
+
+        let filtered = allProducts.filter(p => 
+            p.name.toLowerCase().includes(searchTerm) || 
+            (p.supplier && p.supplier.toLowerCase().includes(searchTerm))
+        );
+
+        if (currentSort === 'default') {
+            filtered.sort((a, b) => (parseFloat(b.stock) > 0 ? 1 : -1) - (parseFloat(a.stock) > 0 ? 1 : -1));
+        } else if (currentSort === 'high') {
+            filtered.sort((a, b) => parseFloat(b.stock) - parseFloat(a.stock));
+        } else if (currentSort === 'low') {
+            filtered.sort((a, b) => parseFloat(a.stock) - parseFloat(b.stock));
+        } else if (currentSort === 'alpha') {
+            filtered.sort((a, b) => a.name.localeCompare(b.name));
+        }
+
+        filtered.forEach(p => {
+            const stock = parseFloat(p.stock) || 0;
+            const cost = parseFloat(p.cost) || 0;
+            const sell = parseFloat(p.sell) || 0;
+            const note = p.note || ""; // আগের সেভ করা নোট
+            
+            const itemTotalCost = stock * cost;
+            const itemTotalSell = stock * sell;
+            const itemProfit = itemTotalSell - itemTotalCost;
+
+            totalQty += stock;
+            totalCost += itemTotalCost;
+            totalSellValue += itemTotalSell;
+            totalProfit += itemProfit;
+
+            listDiv.innerHTML += `
+                <div class="stock-item ${stock <= 0 ? 'out-of-stock' : ''}">
+                    <div class="item-header">
+                        <div class="item-info">
+                            <h4>${p.name}</h4>
+                            <small>সাপ্লায়ার: ${p.supplier || 'N/A'}</small>
+                            <div class="investment-tag">মোট ইনভেস্ট: ${itemTotalCost.toLocaleString()} ৳</div>
+                            ${note ? `<div class="item-note-display">📝 ${note}</div>` : ''}
+                        </div>
+                        <div style="text-align:right">
+                            <div style="font-size:10px; color:#aaa">একক লাভ: ${(sell-cost).toFixed(2)}</div>
+                            <div style="font-size:12px; color:var(--warning); font-weight:bold">মোট লাভ: ${itemProfit.toLocaleString()}</div>
+                        </div>
+                    </div>
+                    
+                    <div class="edit-grid">
+                        <div class="edit-group">
+                            <label>কেনা দাম</label>
+                            <input type="number" id="cost-${p.id}" class="edit-input" value="${cost}">
+                        </div>
+                        <div class="edit-group">
+                            <label>বিক্রয় মূল্য</label>
+                            <input type="number" id="sell-${p.id}" class="edit-input" value="${sell}">
+                        </div>
+                        <div class="edit-group">
+                            <label>স্টক (পিস)</label>
+                            <input type="number" id="stock-${p.id}" class="edit-input" value="${stock}">
+                        </div>
+                        <div class="edit-group full-width">
+                            <label>পণ্য সম্পর্কে নোট (সাপ্লায়ারের মোবাইল বা অন্যান্য তথ্য)</label>
+                            <input type="text" id="note-${p.id}" class="edit-input note-input" value="${note}" placeholder="এখানে লিখুন...">
+                        </div>
+                    </div>
+
+                    <button class="btn-main-save" onclick="updateInventory(${p.id})">সব তথ্য সেভ করুন</button>
+                </div>`;
+        });
+
+        document.getElementById('totalQty').innerText = totalQty.toLocaleString() + " টি";
+        document.getElementById('totalCost').innerText = totalCost.toLocaleString() + " ৳";
+        document.getElementById('totalProfit').innerText = totalProfit.toLocaleString() + " ৳";
+        document.getElementById('totalSellValue').innerText = totalSellValue.toLocaleString() + " ৳";
+    }
+
+    function updateInventory(id) {
+        const newCost = parseFloat(document.getElementById(`cost-${id}`).value);
+        const newSell = parseFloat(document.getElementById(`sell-${id}`).value);
+        const newStock = parseFloat(document.getElementById(`stock-${id}`).value);
+        const newNote = document.getElementById(`note-${id}`).value; // নোটের মান নেওয়া হচ্ছে
+
+        if (isNaN(newCost) || isNaN(newSell) || isNaN(newStock)) return alert("সব ঘরে সঠিক সংখ্যা লিখুন!");
+
+        const tx = db.transaction("products", "readwrite");
+        const store = tx.objectStore("products");
+
+        store.get(id).onsuccess = e => {
+            const product = e.target.result;
+            product.cost = newCost;
+            product.sell = newSell;
+            product.stock = newStock;
+            product.note = newNote; // ডাটাবেসে সেভ হচ্ছে
+            
+            store.put(product).onsuccess = () => {
+                loadStockData();
+                alert("পণ্য ও নোট আপডেট হয়েছে!");
+            };
+        };
+    }
+</script>
+</body>
+</html>
